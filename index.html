@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-[#f8f9fa] text-[#3d2d24]">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Memory Box - Virtual Photobooth</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- MediaPipe Selfie Segmentation for Real-Time Camera Green Screen & Virtual Backgrounds -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
+  <!-- html2canvas for high-res DOM photostrip snapshot exporting -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- QRious for real dynamic QR code generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Pacifico&family=Space+Grotesk:wght@500;700;900&family=Cinzel:wght@700;900&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'sans-serif'],
+            cute: ['Pacifico', 'cursive'],
+            handwritten: ['Caveat', 'cursive'],
+            cyber: ['Space Grotesk', 'sans-serif'],
+            gothic: ['Cinzel', 'serif'],
+          },
+          colors: {
+            bpPink: '#ff75a0',
+            btsPurple: '#8a2be2',
+            aespaCyan: '#00f2fe',
+            mocha: '#8c6747',
+            latte: '#e6d8cc',
+            beigeBg: '#f7f3ed',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #efe4d9; }
+    ::-webkit-scrollbar-thumb { background: #bfaea0; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #9e8a7c; }
+
+    /* Photo Filter FX */
+    .filter-normal { filter: none; }
+    .filter-bw { filter: grayscale(100%) contrast(120%); }
+    .filter-mono { filter: grayscale(100%) brightness(90%) contrast(150%); }
+    .filter-vintage { filter: sepia(40%) contrast(110%) brightness(95%) hue-rotate(-10deg); }
+    .filter-pastel { filter: saturate(140%) contrast(90%) brightness(110%) hue-rotate(330deg); }
+    .filter-cyber { filter: saturate(180%) contrast(115%) hue-rotate(170deg); }
+
+    /* Custom Theme Background Patterns & Borders */
+    .theme-bruno {
+      background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 50%, #450a0a 100%);
+      color: #fef08a;
+      border: 4px solid #fbbf24;
+      box-shadow: 0 0 20px rgba(185, 28, 28, 0.4);
+    }
+    .theme-olivia {
+      background-color: #a855f7;
+      background-image: radial-gradient(#c084fc 1.5px, transparent 1.5px), radial-gradient(#9333ea 1.5px, #a855f7 1.5px);
+      background-size: 16px 16px;
+      background-position: 0 0, 8px 8px;
+      color: #ffffff;
+      border: 3px solid #7e22ce;
+    }
+    .theme-lany {
+      background-color: #f4f7fb;
+      background-image: repeating-linear-gradient(0deg, transparent, transparent 23px, #c3d4e8 24px);
+      color: #0c2b5e;
+      border: 3px solid #0c2b5e;
+    }
+    .theme-newjeans {
+      background-color: #dbeafe;
+      background-image: radial-gradient(#93c5fd 2px, transparent 2px);
+      background-size: 16px 16px;
+      color: #1e3a8a;
+      border: 3px solid #3b82f6;
+    }
+    .theme-blackpink {
+      background: #09090b;
+      color: #ff75a0;
+      border: 3px solid #ff2a85;
+      box-shadow: 0 0 25px rgba(255, 42, 133, 0.35);
+    }
+    .theme-taylor {
+      background: linear-gradient(135deg, #fbcfe8 0%, #bae6fd 50%, #fef08a 100%);
+      color: #4c1d95;
+      border: 3px solid #f472b6;
+    }
+    .theme-ariana {
+      background: #fbcfe8;
+      color: #18181b;
+      border: 3px solid #f472b6;
+    }
+    .theme-aespa {
+      background: #09090b;
+      color: #ffffff;
+      border: 3px solid #38bdf8;
+      box-shadow: 0 0 25px rgba(56, 189, 248, 0.25);
+    }
+    .theme-bts {
+      background: #f4f4f5;
+      color: #18181b;
+      border: 3px solid #d4d4d8;
+    }
+
+    /* Chrome Metallic Text Effect for aespa */
+    .chrome-text {
+      background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 45%, #64748b 50%, #f1f5f9 75%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
+    }
+
+    /* Flash Animation */
+    @keyframes cameraFlash {
+      0% { opacity: 1; background-color: white; }
+      100% { opacity: 0; background-color: transparent; }
+    }
+    .flash-active { animation: cameraFlash 0.4s ease-out forwards; }
+
+    /* Sticker Drag Handle FX */
+    .sticker-item {
+      cursor: move;
+      user-select: none;
+      touch-action: none;
+    }
+    .sticker-item:hover .delete-sticker-btn {
+      display: flex;
+    }
+  </style>
+</head>
+<body class="min-h-full h-auto flex flex-col font-sans antialiased select-none bg-[#f8f9fa] text-[#3d2d24] pb-16 lg:pb-0 transition-colors duration-300">
+
+  <!-- Flash Overlay -->
+  <div id="flashOverlay" class="pointer-events-none fixed inset-0 z-50 opacity-0 bg-white transition-opacity duration-200"></div>
+  <!-- Continuous Screen Ring Light Overlay -->
+  <div id="ringLightOverlay" class="hidden pointer-events-none fixed inset-0 z-40 border-[18px] sm:border-[28px] border-white/95 shadow-[inset_0_0_90px_rgba(255,255,255,0.95)] transition-all duration-300"></div>
+
+  <!-- Non-blocking Toast Notification -->
+  <div id="toastNotification" class="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-all duration-300 bg-[#382b22]/95 text-[#faf6f0] text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl border border-white/15 flex items-center gap-2">
+    <i id="toastIcon" class="fa-solid fa-circle-info text-amber-400"></i>
+    <span id="toastText">Ready</span>
+  </div>
+
+  <!-- Mobile Floating Navigation Toggle Bar (Visible on Mobile/Tablet) -->
+  <div class="lg:hidden fixed bottom-3 left-1/2 -translate-x-1/2 z-50 bg-[#382b22]/90 backdrop-blur-md p-1.5 rounded-full border border-white/20 shadow-2xl flex items-center gap-1">
+    <button id="mobileShowCamBtn" type="button" class="px-4 py-2 rounded-full text-xs font-bold transition text-white bg-[#8c6747] shadow-md flex items-center gap-1.5">
+      <i class="fa-solid fa-camera"></i> Camera & Setup
+    </button>
+    <button id="mobileShowPreviewBtn" type="button" class="px-4 py-2 rounded-full text-xs font-bold transition text-[#d8c5b3] hover:text-white flex items-center gap-1.5">
+      <i class="fa-solid fa-image"></i> Photostrip
+      <span id="mobileBadge" class="w-2 h-2 rounded-full bg-amber-400"></span>
+    </button>
+  </div>
+
+  <!-- App Navigation Header -->
+  <header id="appHeader" class="bg-white/90 backdrop-blur-md border-b border-zinc-200 sticky top-0 z-40 px-3 sm:px-4 py-2.5 sm:py-3 shadow-xs transition-colors duration-300">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="flex items-center space-x-2 sm:space-x-3">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-[#a67c52] via-[#8c6239] to-[#5e412f] flex items-center justify-center shadow-md shrink-0">
+          <i class="fa-solid fa-camera-retro text-[#faf6f0] text-lg sm:text-xl"></i>
+        </div>
+        <div>
+          <h1 class="font-extrabold text-base sm:text-lg md:text-xl tracking-tight bg-gradient-to-r from-[#7a5335] via-[#a67c52] to-[#5e412f] bg-clip-text text-transparent">
+            The<span class="font-cute text-[#a66e4e] text-xs sm:text-sm font-normal ml-1">Memory Box</span>
+          </h1>
+        </div>
+      </div>
+
+      <!-- Header Action Controls -->
+      <div class="flex items-center space-x-1.5 sm:space-x-2">
+        <button id="duetModalBtn" type="button" class="px-2.5 sm:px-3 py-1.5 text-xs font-bold text-white bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+          <span>👯</span> <span class="hidden sm:inline">Bestie Duet</span><span class="sm:hidden">Duet</span>
+        </button>
+        <button id="resetAppBtn" type="button" class="px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-[#4a382a] bg-[#e4d5c7] hover:bg-[#d8c4b4] rounded-xl transition flex items-center gap-1 border border-[#d2c0b0]">
+          <i class="fa-solid fa-rotate-left"></i> <span class="hidden sm:inline">Reset</span>
+        </button>
+        <button id="qrModalBtn" type="button" class="px-2.5 sm:px-3 py-1.5 text-xs font-bold text-[#5e412f] bg-[#faf6f0] hover:bg-[#ebdcd0] rounded-xl transition flex items-center gap-1 border border-[#d6c5b5] shadow-xs">
+          <i class="fa-solid fa-qrcode text-[#a67c52]"></i> <span class="hidden sm:inline">Phone QR</span><span class="sm:hidden">QR</span>
+        </button>
+        <button id="downloadStripBtn" type="button" class="px-3 sm:px-4 py-1.5 text-xs font-bold text-[#fffbf7] bg-gradient-to-r from-[#a67c52] via-[#8c6747] to-[#5e412f] hover:from-[#966d45] hover:to-[#4f3525] rounded-xl shadow-md transition flex items-center gap-1.5">
+          <i class="fa-solid fa-download"></i> <span class="hidden sm:inline">Save Photo Strip</span><span class="sm:hidden">Save</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-2 sm:p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6 overflow-x-hidden">
+    
+    <!-- LEFT PANEL: WebCam & Controls (5 Cols) -->
+    <section id="leftPanel" class="lg:col-span-5 flex flex-col gap-4 bg-white/95 border border-zinc-200 rounded-3xl p-3 sm:p-4 md:p-5 backdrop-blur-sm shadow-md">
+      
+      <!-- Active Bestie Duet Status Banner -->
+      <div id="duetStatusBanner" class="hidden bg-gradient-to-r from-pink-50 via-rose-50 to-amber-50 border border-pink-200 rounded-2xl p-2.5 flex items-center justify-between gap-2 shadow-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-lg shrink-0">👯</span>
+          <div class="truncate">
+            <div id="duetBannerTitle" class="text-xs font-extrabold text-rose-900 truncate">Bestie Duet Mode</div>
+            <div id="duetBannerSub" class="text-[10px] font-medium text-rose-700 truncate">Snap your slots, then send the link!</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="duetBannerShareBtn" type="button" class="px-2.5 py-1.5 bg-pink-600 hover:bg-pink-700 text-white text-[11px] font-bold rounded-xl shadow-xs transition">
+            Share Link
+          </button>
+          <button id="exitDuetBtn" type="button" class="w-7 h-7 rounded-xl bg-white hover:bg-rose-100 text-rose-700 border border-pink-200 flex items-center justify-center text-xs transition" title="Exit Duet Mode">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Video Viewport / Capture Box -->
+      <div class="relative w-full aspect-[4/3] bg-[#2a211b] rounded-2xl overflow-hidden border-2 border-[#c8b7a6] flex items-center justify-center shadow-inner group">
+        <video id="webcam" class="absolute inset-0 w-full h-full object-cover transform -scale-x-100 transition-all duration-300" autoplay playsinline muted></video>
+        <canvas id="cameraCanvas" class="hidden absolute inset-0 w-full h-full object-cover transform -scale-x-100 transition-all duration-300"></canvas>
+
+        <!-- Bestie Reference Pose Overlay (Visible when Guest is matching Host's pose) -->
+        <div id="duetPoseOverlay" class="hidden absolute inset-0 pointer-events-none z-10">
+          <!-- Translucent Full-Frame Ghost Image -->
+          <img id="duetGhostImg" src="" alt="Bestie Pose Ghost" class="hidden w-full h-full object-cover opacity-35 transition-opacity duration-200">
+          <!-- Floating Side-by-Side Reference Card -->
+          <div id="duetPipCard" class="pointer-events-auto absolute bottom-3 left-3 w-24 sm:w-28 bg-black/80 backdrop-blur-md p-1.5 rounded-xl border border-pink-400/70 shadow-xl">
+            <div class="flex items-center justify-between text-[9px] font-bold text-pink-300 px-0.5 mb-1">
+              <span id="duetPipLabel" class="truncate">💖 Bestie</span>
+              <button id="toggleDuetOverlayModeBtn" type="button" class="text-[9px] bg-pink-500/30 hover:bg-pink-500/50 text-white px-1.5 py-0.5 rounded transition" title="Switch between Card and Ghost Pose Guide">
+                Ghost
+              </button>
+            </div>
+            <img id="duetPipImg" src="" alt="Bestie Reference" class="w-full aspect-[4/3] object-cover rounded-lg">
+          </div>
+        </div>
+        
+        <!-- Live Countdown Overlay -->
+        <div id="countdownOverlay" class="hidden absolute inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center z-20">
+          <span id="countdownText" class="text-7xl font-black text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] animate-ping">3</span>
+        </div>
+
+        <!-- Camera Off / Helper Overlay -->
+        <div id="cameraPlaceholder" class="hidden absolute inset-0 bg-[#382b22]/95 flex flex-col items-center justify-center text-center p-5 space-y-2.5 z-10">
+          <div class="w-14 h-14 rounded-full bg-[#4a392d] border border-[#5e493a] flex items-center justify-center text-[#d8c5b3]">
+            <i class="fa-solid fa-video-slash text-xl"></i>
+          </div>
+          <p id="cameraStatusMsg" class="text-xs sm:text-sm font-medium text-[#e8dcd0] max-w-xs">Camera access off or unavailable</p>
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button id="enableCamBtn" type="button" class="px-3.5 py-2 bg-[#a67c52] hover:bg-[#8c6747] text-white font-bold text-xs rounded-xl shadow-md transition">
+              <i class="fa-solid fa-power-off mr-1"></i> Retry Camera
+            </button>
+            <label for="fileInput" class="cursor-pointer px-3.5 py-2 bg-[#faf6f0] hover:bg-[#ebdcd0] text-[#5e412f] font-bold text-xs rounded-xl shadow-lg transition">
+              <i class="fa-solid fa-upload mr-1"></i> Upload Photos
+            </label>
+          </div>
+        </div>
+
+        <!-- Hidden Multi-Photo File Input -->
+        <input type="file" id="fileInput" accept="image/*" multiple class="hidden">
+
+        <!-- Camera Active Badge -->
+        <div class="absolute top-3 left-3 bg-[#2a211b]/80 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/15 flex items-center gap-2 z-10">
+          <span id="cameraDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="slotIndicatorText" class="text-[11px] font-semibold text-[#f5eae0] tracking-wide">Slot 1 of 4</span>
+        </div>
+
+        <!-- Camera Top-Right Controls: Flash & Mirror -->
+        <div class="absolute top-3 right-3 flex items-center gap-1.5 z-10">
+          <button id="flashToggleBtn" type="button" class="h-8 px-2.5 rounded-full bg-amber-400/95 hover:bg-amber-300 backdrop-blur-md border border-amber-200/70 text-[#2a211b] font-bold flex items-center gap-1 text-[11px] shadow-md transition" title="Toggle Camera Flash / Ring Light">
+            <i class="fa-solid fa-bolt"></i>
+            <span id="flashModeLabel">Flash On</span>
+          </button>
+          <button id="toggleCameraBtn" type="button" class="w-8 h-8 rounded-full bg-[#2a211b]/80 hover:bg-[#3d3027] backdrop-blur-md border border-white/15 text-[#f5eae0] flex items-center justify-center text-xs transition" title="Flip / Switch Camera">
+            <i class="fa-solid fa-rotate"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Shutter & Upload Buttons -->
+      <div class="flex items-center gap-2">
+        <button id="snapBtn" type="button" class="flex-1 py-3.5 bg-gradient-to-r from-[#a67c52] via-[#8c6747] to-[#5e412f] hover:opacity-95 text-[#fffbf7] font-extrabold text-xs sm:text-sm rounded-2xl shadow-md flex items-center justify-center gap-2 transition active:scale-95">
+          <i class="fa-solid fa-camera text-base sm:text-lg"></i> <span>SNAP (3s)</span>
+        </button>
+        <button id="autoSnapSeriesBtn" type="button" title="Take continuous photo sequence automatically" class="px-3 py-3.5 bg-[#faf6f0] hover:bg-[#ebdcd0] text-[#5e412f] font-bold text-xs rounded-2xl border border-[#d6c5b5] transition flex items-center gap-1.5 shadow-xs shrink-0">
+          <i class="fa-solid fa-bolt text-[#a67c52]"></i> Auto All
+        </button>
+        <label for="fileInput" title="Upload photos from device (works with or without webcam)" class="cursor-pointer px-3 py-3.5 bg-[#faf6f0] hover:bg-[#ebdcd0] text-[#5e412f] font-bold text-xs rounded-2xl border border-[#d6c5b5] transition flex items-center gap-1.5 shadow-xs shrink-0">
+          <i class="fa-solid fa-images text-[#a67c52]"></i> Upload
+        </label>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="flex flex-wrap border-b border-[#d6c5b5] text-xs font-semibold gap-1.5 pt-1">
+        <button data-tab="theme" type="button" class="tab-btn px-2.5 py-2 border-b-2 border-[#8c6747] text-[#6e4e37] flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-palette text-xs"></i> 1. Artist Theme
+        </button>
+        <button data-tab="layout" type="button" class="tab-btn px-2.5 py-2 border-b-2 border-transparent text-[#8c786a] hover:text-[#3d2d24] flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-table-cells text-xs"></i> 2. Grid Layout
+        </button>
+        <button data-tab="filter" type="button" class="tab-btn px-2.5 py-2 border-b-2 border-transparent text-[#8c786a] hover:text-[#3d2d24] flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-sliders text-xs"></i> 3. Filters
+        </button>
+        <button data-tab="stickers" type="button" class="tab-btn px-2.5 py-2 border-b-2 border-transparent text-[#8c786a] hover:text-[#3d2d24] flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-icons text-xs"></i> 4. Stickers
+        </button>
+        <button data-tab="background" type="button" class="tab-btn px-2.5 py-2 border-b-2 border-transparent text-[#8c786a] hover:text-[#3d2d24] flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-fill-drip text-xs"></i> 5. Background
+        </button>
+      </div>
+
+      <!-- TAB CONTENT AREA -->
+      <div class="flex-1 overflow-y-auto pr-1 space-y-4 max-h-[320px]">
+
+        <!-- TAB 1: 9 Artist Themes -->
+        <div id="tab-theme" class="tab-content block space-y-3">
+          <label class="text-xs font-bold uppercase tracking-wider text-[#7a6455] block">Select Official Artist Theme</label>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+
+            <!-- 1. Bruno Mars -->
+            <button data-theme="bruno" type="button" class="theme-option p-2.5 rounded-xl border-2 border-amber-400 bg-gradient-to-r from-red-900 to-amber-900 text-white text-left flex items-center gap-2 transition hover:scale-105 shadow-xs">
+              <span class="text-xl">🎷</span>
+              <div class="truncate">
+                <div class="text-xs font-bold">Bruno Mars</div>
+                <div class="text-[10px] text-amber-300">Cinema Red Strip</div>
+              </div>
+            </button>
+
+            <!-- 2. Olivia Rodrigo -->
+            <button data-theme="olivia" type="button" class="theme-option p-2.5 rounded-xl border border-purple-600 bg-purple-700 text-white text-left flex items-center gap-2 transition hover:scale-105 shadow-xs">
+              <span class="text-xl">💜</span>
+              <div class="truncate">
+                <div class="text-xs font-bold">Olivia Rodrigo</div>
+                <div class="text-[10px] text-purple-200">SOUR / GUTS Purple</div>
+              </div>
+            </button>
+
+            <!-- 3. LANY -->
+            <button data-theme="lany" type="button" class="theme-option p-2.5 rounded-xl border border-blue-600 bg-slate-100 text-[#0c2b5e] text-left flex items-center gap-2 transition hover:scale-105 shadow-xs">
+              <span class="text-xl">✈️</span>
+              <div class="truncate">
+                <div class="text-xs font-bold">LANY</div>
+                <div class="text-[10px] text-blue-700">Flight Ticket Strip</div>
+              </div>
+            </button>
+
+            <!-- 4. NewJeans -->
+            <button data-theme="newjeans" type="button" class="theme-option p-2.5 rounded-xl border border-blue-400 bg-blue-100 text-blue-900 text-left flex items-center gap-2 transition hover:scale-105 shadow-xs">
+              <span class="text-xl">🐰</span>
+              <div class="truncate">
+                <div class="text-xs font-bold">NewJeans</div>
+                <div class="text-[10px] text-blue-600">Blue Gingham Bunny</div>
+              </div>
+            </button>
+
+            <!-- 5. BLACKPINK -->
+            <button data-theme="blackpink" type="button" class="theme-option p-2.5 rounded-xl border border-pink-500 bg-zinc-950 text-pink-400 text-left flex items-center gap-2 transition hover:scale-105 shadow-xs">
+              <span class="text-xl">🖤</span>
+              <div class="truncate">
+                <div class="text-xs font-bold">BLACKPINK</div>
+                <div class="text-[10px] text-pink-400">Neon Pink In Area</div>
+              </div>
+            </button>
+
+            <!-- 6. Taylor Swift -->
+            <button data-theme="taylor" type="button" class="theme-option p-2.5 rounded-xl border border-pink-300 bg-gradient-to-r from-pink-200 to-sky-200 text-purple-900 text-left flex items-center gap-2 transition hover:scale-105 shadow-xs">
+              <span class="text-xl">💖</span>
+              <div class="truncate">
+                <div class="text-xs font-bold">Taylor Swift</div>
+                <div class="text-[10px] text-pink-600">Lover Pastel Gradient</div>
+              </div>
+            </button>
+
+            <!-- 7. Ariana Grande -->
+            <button data-theme="ariana" type="button" class="theme-option p-2.5 rounded-xl border border-pink-400 bg-[#fbcfe8] text-zinc-900 text-left flex items-center gap-2 transition hover:scale-105 shadow-xs">
+              <span class="text-xl">☁️</span>
+              <div class="truncate">
+                <div class="text-xs font-bold">Ariana Grande</div>
+                <div class="text-[10px] text-pink-700">Baby Pink ari ♡</div>
+              </div>
+            </button>
+
+            <!-- 8. aespa -->
+            <button data-theme="aespa" type="button" class="theme-option p-2.5 rounded-xl border border-sky-400 bg-slate-900 text-white text-left flex items-center gap-2 transition hover:scale-105 shadow-xs">
+              <span class="text-xl">🛸</span>
+              <div class="truncate">
+                <div class="text-xs font-bold">aespa</div>
+                <div class="text-[10px] text-sky-400">MY VAULT Spotify</div>
+              </div>
+            </button>
+
+            <!-- 9. BTS -->
+            <button data-theme="bts" type="button" class="theme-option p-2.5 rounded-xl border border-zinc-400 bg-zinc-200 text-zinc-900 text-left flex items-center gap-2 transition hover:scale-105 shadow-xs">
+              <span class="text-xl">🔴</span>
+              <div class="truncate">
+                <div class="text-xs font-bold">BTS</div>
+                <div class="text-[10px] text-red-600">World Tour ARIRANG</div>
+              </div>
+            </button>
+
+          </div>
+        </div>
+
+        <!-- TAB 2: Grid Layouts -->
+        <div id="tab-layout" class="tab-content hidden space-y-3">
+          <label class="text-xs font-bold uppercase tracking-wider text-[#7a6455] block">Select Photo Grid Layout</label>
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-2.5">
+            <button data-grid="2-cut" type="button" class="grid-option p-3 rounded-2xl bg-[#faf6f0] border-2 border-[#d6c5b5] text-left hover:border-[#8c6747] transition flex flex-col justify-between h-20 shadow-xs">
+              <div class="font-bold text-xs text-[#3d2d24]">2-Cut Duo</div>
+              <div class="text-[10px] text-[#8c6747]">Vertical 2 Frames</div>
+            </button>
+            <button data-grid="3-cut" type="button" class="grid-option p-3 rounded-2xl bg-[#faf6f0] border-2 border-[#d6c5b5] text-left hover:border-[#8c6747] transition flex flex-col justify-between h-20 shadow-xs">
+              <div class="font-bold text-xs text-[#3d2d24]">3-Cut Trio</div>
+              <div class="text-[10px] text-[#8c6747]">Vertical 3 Frames</div>
+            </button>
+            <button data-grid="4-cut-strip" type="button" class="grid-option p-3 rounded-2xl bg-[#faf6f0] border-2 border-[#8c6747] text-left hover:border-[#8c6747] transition flex flex-col justify-between h-20 shadow-xs">
+              <div class="font-bold text-xs text-[#3d2d24]">4-Cut Classic</div>
+              <div class="text-[10px] text-[#8c6747]">Vertical 4 Strip</div>
+            </button>
+            <button data-grid="4-cut-grid" type="button" class="grid-option p-3 rounded-2xl bg-[#faf6f0] border-2 border-[#d6c5b5] text-left hover:border-[#8c6747] transition flex flex-col justify-between h-20 shadow-xs">
+              <div class="font-bold text-xs text-[#3d2d24]">4-Cut Quad</div>
+              <div class="text-[10px] text-[#8c6747]">2x2 Grid Layout</div>
+            </button>
+            <button data-grid="6-cut" type="button" class="grid-option p-3 rounded-2xl bg-[#faf6f0] border-2 border-[#d6c5b5] text-left hover:border-[#8c6747] transition flex flex-col justify-between h-20 shadow-xs">
+              <div class="font-bold text-xs text-[#3d2d24]">6-Cut Poster</div>
+              <div class="text-[10px] text-[#8c6747]">2x3 Poster Grid</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 3: Filters -->
+        <div id="tab-filter" class="tab-content hidden space-y-3">
+          <label class="text-xs font-bold uppercase tracking-wider text-[#7a6455] block">Photo Strip Color Filters</label>
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-2.5">
+            <button data-filter="normal" type="button" class="filter-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#8c6747] text-left flex items-center gap-2 shadow-xs">
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-300 via-rose-300 to-sky-300 filter-normal"></div>
+              <span class="text-xs font-bold">Normal</span>
+            </button>
+            <button data-filter="bw" type="button" class="filter-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] text-left flex items-center gap-2 shadow-xs">
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-zinc-800 via-zinc-400 to-white filter-bw"></div>
+              <span class="text-xs font-bold">B & W</span>
+            </button>
+            <button data-filter="mono" type="button" class="filter-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] text-left flex items-center gap-2 shadow-xs">
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-black via-zinc-600 to-zinc-200 filter-mono"></div>
+              <span class="text-xs font-bold">Noir</span>
+            </button>
+            <button data-filter="pastel" type="button" class="filter-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] text-left flex items-center gap-2 shadow-xs">
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-pink-200 via-rose-300 to-purple-200 filter-pastel"></div>
+              <span class="text-xs font-bold">Soft Pink</span>
+            </button>
+            <button data-filter="vintage" type="button" class="filter-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] text-left flex items-center gap-2 shadow-xs">
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-amber-700 via-orange-300 to-yellow-100 filter-vintage"></div>
+              <span class="text-xs font-bold">Vintage</span>
+            </button>
+            <button data-filter="cyber" type="button" class="filter-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] text-left flex items-center gap-2 shadow-xs">
+              <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-cyan-400 via-fuchsia-500 to-indigo-600 filter-cyber"></div>
+              <span class="text-xs font-bold">Cyber Glow</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 4: Stickers -->
+        <div id="tab-stickers" class="tab-content hidden space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold uppercase tracking-wider text-[#7a6455] block">Click Sticker to Stamp (42)</label>
+            <button id="clearStickersBtn" type="button" class="text-[11px] text-[#8c6747] hover:underline font-semibold">Clear All</button>
+          </div>
+          <!-- Sticker Category Filter Chips -->
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+            <button type="button" data-sticker-cat="all" class="sticker-cat-btn px-2.5 py-1 rounded-full bg-[#8c6747] text-white transition">All</button>
+            <button type="button" data-sticker-cat="cute" class="sticker-cat-btn px-2.5 py-1 rounded-full bg-[#faf6f0] text-[#5e412f] border border-[#d8c7b7] hover:bg-[#ebdcd0] transition">Cute & Y2K</button>
+            <button type="button" data-sticker-cat="hearts" class="sticker-cat-btn px-2.5 py-1 rounded-full bg-[#faf6f0] text-[#5e412f] border border-[#d8c7b7] hover:bg-[#ebdcd0] transition">Hearts</button>
+            <button type="button" data-sticker-cat="tour" class="sticker-cat-btn px-2.5 py-1 rounded-full bg-[#faf6f0] text-[#5e412f] border border-[#d8c7b7] hover:bg-[#ebdcd0] transition">Tour & Cinema</button>
+          </div>
+          <div class="grid grid-cols-6 gap-1.5 sm:gap-2 text-xl sm:text-2xl">
+            <!-- Cute & Y2K -->
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🎀</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">✨</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🦋</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🐰</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🧸</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🍒</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🍓</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🌸</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🌷</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🐱</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🐶</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🐻</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">☁️</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🫧</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🌈</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🌟</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">💫</button>
+            <button type="button" data-cat="cute" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">💎</button>
+
+            <!-- Hearts & Love -->
+            <button type="button" data-cat="hearts" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">💖</button>
+            <button type="button" data-cat="hearts" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">💜</button>
+            <button type="button" data-cat="hearts" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🖤</button>
+            <button type="button" data-cat="hearts" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🩷</button>
+            <button type="button" data-cat="hearts" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🩵</button>
+            <button type="button" data-cat="hearts" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">❤️‍🔥</button>
+            <button type="button" data-cat="hearts" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">💘</button>
+            <button type="button" data-cat="hearts" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">💌</button>
+            <button type="button" data-cat="hearts" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🫶</button>
+
+            <!-- Tour, Cinema & Artist Icons -->
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">👑</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🪩</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">⚡️</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🎬</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">✈️</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🛸</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🎤</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🎧</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🎸</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🎷</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🎟️</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">📸</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🕶️</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">🔥</button>
+            <button type="button" data-cat="tour" class="sticker-btn p-1.5 sm:p-2 rounded-xl bg-[#faf6f0] hover:bg-[#ebdcd0] border border-[#d8c7b7] flex items-center justify-center transition shadow-xs">💋</button>
+          </div>
+        </div>
+
+        <!-- TAB 5: Background Colors (Camera Green Screen + Photo Strip) -->
+        <div id="tab-background" class="tab-content hidden space-y-4">
+          <!-- Camera Virtual Background / Green Screen -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase tracking-wider text-[#7a6455] block">Camera Background (Green Screen)</label>
+              <button id="resetCamBgBtn" type="button" class="text-[11px] text-[#8c6747] hover:underline font-semibold">Real Camera</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button data-cam-bg="none" type="button" class="cam-bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-zinc-800 text-white text-[10px] flex items-center justify-center shrink-0"><i class="fa-solid fa-video"></i></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Off</span>
+              </button>
+              <button data-cam-bg="green" type="button" class="cam-bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#00b140] border border-emerald-700 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Green</span>
+              </button>
+              <button data-cam-bg="white" type="button" class="cam-bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-white border border-zinc-300 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">White</span>
+              </button>
+              <button data-cam-bg="gray" type="button" class="cam-bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#9ca3af] border border-zinc-600 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Gray</span>
+              </button>
+              <button data-cam-bg="purple" type="button" class="cam-bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#c084fc] border border-purple-500 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Purple</span>
+              </button>
+              <button data-cam-bg="blue" type="button" class="cam-bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#93c5fd] border border-blue-500 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Blue</span>
+              </button>
+              <button data-cam-bg="pink" type="button" class="cam-bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#f9a8d4] border border-pink-500 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Pink</span>
+              </button>
+              <button data-cam-bg="yellow" type="button" class="cam-bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#fde047] border border-yellow-500 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Yellow</span>
+              </button>
+              <button data-cam-bg="brown" type="button" class="cam-bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#8c6747] border border-[#5e412f] shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Brown</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Photo Strip Frame Background -->
+          <div class="pt-2.5 border-t border-zinc-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase tracking-wider text-[#7a6455] block">Photo Strip Background</label>
+              <button id="resetBgBtn" type="button" class="text-[11px] text-[#8c6747] hover:underline font-semibold">Theme Default</button>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button data-bg="white" type="button" class="bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-white border border-zinc-300 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">White</span>
+              </button>
+              <button data-bg="purple" type="button" class="bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#c084fc] border border-purple-500 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Purple</span>
+              </button>
+              <button data-bg="blue" type="button" class="bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#93c5fd] border border-blue-500 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Blue</span>
+              </button>
+              <button data-bg="pink" type="button" class="bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#f9a8d4] border border-pink-500 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Pink</span>
+              </button>
+              <button data-bg="yellow" type="button" class="bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#fde047] border border-yellow-500 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Yellow</span>
+              </button>
+              <button data-bg="brown" type="button" class="bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#8c6747] border border-[#5e412f] shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Brown</span>
+              </button>
+              <button data-bg="gray" type="button" class="bg-option p-2 rounded-xl bg-[#faf6f0] border-2 border-[#d6c5b5] hover:border-[#8c6747] text-left flex items-center gap-2 transition shadow-xs">
+                <span class="w-5 h-5 rounded-full bg-[#9ca3af] border border-zinc-600 shrink-0 shadow-inner"></span>
+                <span class="text-xs font-bold text-[#3d2d24]">Gray</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: Live Photo Strip Preview (7 Cols) -->
+    <section id="rightPanel" class="hidden lg:flex lg:col-span-7 flex-col items-center justify-center bg-[#f1f3f5] border border-zinc-200 rounded-3xl p-4 md:p-8 relative min-h-[500px] overflow-auto shadow-inner transition-colors duration-300">
+      
+      <div class="text-center mb-4">
+        <h2 class="text-xs font-bold uppercase tracking-widest text-[#7a6455]">Live Photo Strip Preview</h2>
+        <p class="text-[11px] text-[#917b6c]">Click any slot to select or retake • Drag stickers to move</p>
+      </div>
+
+      <!-- PHOTO STRIP BOARD CONTAINER -->
+      <div id="photoStrip" class="theme-bruno relative transition-all duration-300 p-3 sm:p-4 md:p-6 rounded-2xl shadow-2xl flex flex-col items-center w-full max-w-[310px] sm:max-w-sm mx-auto select-none">
+        
+        <!-- 1. BRUNO MARS HEADER -->
+        <div id="brunoHeader" class="theme-header w-full flex flex-col items-center mb-3 relative z-10">
+          <div class="bg-amber-100 text-red-900 border-2 border-red-700 px-4 py-1 rounded-xl shadow-md flex items-center gap-2">
+            <span class="text-xs text-amber-500">● ● ●</span>
+            <span class="font-extrabold text-sm tracking-widest uppercase">HOLLYWOOD</span>
+            <span class="text-xs text-amber-500">● ● ●</span>
+          </div>
+          <span class="absolute -top-2 -right-2 text-2xl drop-shadow-md">🪩</span>
+          <span class="absolute top-8 -left-3 text-2xl text-amber-300 drop-shadow-md">★</span>
+        </div>
+
+        <!-- 2. OLIVIA RODRIGO HEADER -->
+        <div id="oliviaHeader" class="theme-header hidden w-full text-center mb-3 relative z-10">
+          <div class="flex items-center justify-between text-xs font-bold tracking-widest">
+            <span>★ 💜 ★</span>
+            <span class="font-mono text-[10px]">SOUR / GUTS</span>
+            <span>★ 💜 ★</span>
+          </div>
+        </div>
+
+        <!-- 3. LANY FLIGHT TICKET HEADER -->
+        <div id="lanyTicketHeader" class="theme-header hidden w-full bg-[#0c2b5e] text-white p-2.5 rounded-xl mb-3 shadow-md border border-[#1e40af]">
+          <div class="flex justify-between items-center text-[10px] font-extrabold tracking-widest border-b border-white/20 pb-1 mb-1">
+            <span>LA ★ NY</span>
+            <span class="text-[9px] font-mono text-blue-200">LOS ANGELES ✈ NEW YORK</span>
+          </div>
+          <div class="flex items-center justify-between text-center pt-0.5">
+            <div>
+              <div class="text-[18px] font-black leading-none">LA</div>
+              <div class="text-[7px] text-blue-200 uppercase font-mono mt-0.5">NAME</div>
+              <div class="text-[8px] font-bold">SOFT WORLD TOUR</div>
+            </div>
+            <div class="text-base text-blue-300">✈</div>
+            <div>
+              <div class="text-[18px] font-black leading-none">NY</div>
+              <div class="text-[7px] text-blue-200 uppercase font-mono mt-0.5">FLIGHT</div>
+              <div class="text-[8px] font-bold">LANY</div>
+            </div>
+            <div>
+              <div class="text-[7px] text-blue-200 uppercase font-mono">DEPARTURE</div>
+              <div class="text-[9px] font-black">30 JUN</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. NEWJEANS BINGO HEADER -->
+        <div id="newjeansHeader" class="theme-header hidden w-full flex items-center justify-between mb-3 px-1 relative z-10">
+          <div class="bg-blue-600 text-white font-black text-xs px-3 py-1 rounded-full uppercase shadow-xs">
+            NewJeans
+          </div>
+          <span class="text-xs font-mono font-bold">BUNNY CLUB 1999</span>
+        </div>
+
+        <!-- 5. BLACKPINK NEON HEADER -->
+        <div id="blackpinkHeader" class="theme-header hidden w-full text-center pb-2 mb-2 border-b border-pink-500/30 relative z-10">
+          <h3 class="font-cute text-2xl drop-shadow-[0_0_8px_rgba(255,255,255,0.8)] leading-tight">Photostrip</h3>
+          <h2 class="font-cute text-3xl text-pink-500 drop-shadow-[0_0_12px_rgba(255,42,133,0.9)] tracking-wider">BLACKPINK</h2>
+        </div>
+
+        <!-- Dynamic Grid Container -->
+        <div id="gridContainer" class="w-full grid grid-cols-1 gap-2.5 relative z-20">
+          <!-- Photo slots rendered programmatically -->
+        </div>
+
+        <!-- 1. BRUNO MARS FOOTER -->
+        <div id="brunoFooter" class="theme-footer w-full flex items-center justify-between mt-3 pt-2 border-t border-amber-400/40 relative z-10">
+          <div class="bg-zinc-900 text-white text-[9px] font-mono px-2 py-1 rounded border border-zinc-700 flex items-center gap-1">
+            <span>🎬</span> <span>TAKE 01</span>
+          </div>
+          <div class="bg-amber-100 text-red-900 font-extrabold text-[10px] px-2.5 py-1 rounded-md border border-red-700 tracking-wider">
+            ★ ADMIT ONE ★
+          </div>
+        </div>
+
+        <!-- 2. OLIVIA RODRIGO FOOTER -->
+        <div id="oliviaFooter" class="theme-footer hidden w-full flex flex-col items-center mt-3 relative z-10">
+          <div class="bg-white text-zinc-900 font-black text-xs px-4 py-1.5 rounded-sm shadow-md transform -rotate-2 border border-zinc-900 uppercase">
+            everyone is a STAR! ★
+          </div>
+        </div>
+
+        <!-- 3. LANY FOOTER -->
+        <div id="lanyFooter" class="theme-footer hidden w-full flex flex-col items-center mt-3 relative z-10">
+          <div class="bg-white text-[#0c2b5e] border border-[#0c2b5e] px-3 py-1 rounded-md text-[10px] font-serif font-bold shadow-xs transform -rotate-1">
+            Small steps still move you forward ✈️
+          </div>
+          <span class="text-[9px] font-bold tracking-widest mt-1">★ THE MEMORY BOX ★</span>
+        </div>
+
+        <!-- 4. NEWJEANS FOOTER -->
+        <div id="newjeansFooter" class="theme-footer hidden w-full flex items-center justify-between mt-3 pt-2 relative z-10">
+          <div class="bg-white text-blue-600 font-black text-[10px] px-2.5 py-1 rounded-lg border border-blue-400 shadow-xs">
+            Taste of Love 💥
+          </div>
+          <span class="text-2xl">🐰</span>
+        </div>
+
+        <!-- 5. BLACKPINK FOOTER -->
+        <div id="blackpinkFooter" class="theme-footer hidden w-full flex flex-col items-center mt-3 pt-2 border-t border-pink-500/30 text-center relative z-10">
+          <div class="flex items-center gap-2 text-xs font-handwritten text-pink-300">
+            <span>08.08</span> <span>•</span> <span>사랑해요</span> <span>•</span> <span>2016</span>
+          </div>
+          <div class="font-cute text-lg text-pink-400 tracking-widest mt-0.5">BLACKPINK</div>
+          <div class="text-[9px] font-mono opacity-75">in your area_</div>
+        </div>
+
+        <!-- 6. TAYLOR SWIFT FOOTER -->
+        <div id="taylorFooter" class="theme-footer hidden w-full flex items-center justify-between mt-3 pt-2 relative z-10">
+          <span class="text-2xl">💖</span>
+          <span class="font-cute text-2xl text-pink-600">Lover</span>
+        </div>
+
+        <!-- 7. ARIANA GRANDE FOOTER -->
+        <div id="arianaFooter" class="theme-footer hidden w-full flex items-center justify-center mt-3 pt-2 relative z-10">
+          <span class="font-cute text-2xl">ari ♡</span>
+        </div>
+
+        <!-- 8. AESPA FOOTER -->
+        <div id="aespaFooter" class="theme-footer hidden w-full flex flex-col items-center mt-3 pt-2 border-t border-white/10 relative z-10 space-y-1">
+          <h3 class="chrome-text font-gothic text-xl font-black">MY VAULT</h3>
+          <div class="w-full flex items-center justify-between text-[8px] font-mono opacity-75">
+            <span>01 Rich Man</span>
+            <span>02 Drift</span>
+            <span>03 Bubble</span>
+            <span>04 Count On Me</span>
+          </div>
+          <span class="text-[9px] font-mono text-sky-400 font-bold">SPOTIFY x AESPA</span>
+        </div>
+
+        <!-- 9. BTS FOOTER -->
+        <div id="btsFooter" class="theme-footer hidden w-full flex flex-col items-center mt-3 space-y-0.5 relative z-10">
+          <div class="bg-red-600 text-white font-black text-xs px-3 py-0.5 tracking-widest rounded-xs shadow-xs">BTS</div>
+          <div class="text-[9px] font-extrabold tracking-widest uppercase">WORLD TOUR ARIRANG</div>
+        </div>
+
+        <!-- Bestie Duet Strip Collab Tag -->
+        <div id="duetStripBadge" class="hidden mt-2.5 px-3 py-1 rounded-full bg-white/90 text-zinc-900 border border-pink-300 text-[10px] font-extrabold tracking-wide shadow-xs relative z-20 flex items-center gap-1.5">
+          <span>👯</span>
+          <span id="duetStripBadgeText">Bestie Duet</span>
+        </div>
+
+        <!-- Draggable Sticker Overlay Layer -->
+        <div id="stickerLayer" class="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-2xl"></div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BESTIE DUET COLLAB MODAL -->
+  <div id="duetModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-[#faf6f0] border border-[#d6c5b5] max-w-md w-full rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+      <button id="closeDuetModalBtn" type="button" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#efe4d9] hover:bg-[#dfd0c0] text-[#5e412f] flex items-center justify-center transition">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-pink-500 to-rose-500 text-white flex items-center justify-center text-xl shadow-md shrink-0">
+          👯
+        </div>
+        <div>
+          <h3 class="font-extrabold text-base sm:text-lg text-[#3d2d24]">Long-Distance Bestie Duet</h3>
+          <p class="text-[11px] text-[#8c6747]">Snap half the strip, then send a link so your bestie poses beside you!</p>
+        </div>
+      </div>
+
+      <!-- Modal Mode Switcher -->
+      <div class="grid grid-cols-2 gap-1.5 bg-[#efe4d9] p-1 rounded-2xl border border-[#dfd0c0]">
+        <button id="duetTabHostBtn" type="button" class="py-2 rounded-xl text-xs font-bold bg-white text-[#3d2d24] shadow-xs transition">
+          1. Start / Share Duet
+        </button>
+        <button id="duetTabJoinBtn" type="button" class="py-2 rounded-xl text-xs font-bold text-[#7a6455] hover:text-[#3d2d24] transition">
+          2. Join Bestie's Link
+        </button>
+      </div>
+
+      <!-- HOST VIEW -->
+      <div id="duetHostView" class="space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label class="text-[11px] font-bold text-[#5e412f] block mb-1">Your Nickname</label>
+            <input id="duetHostNameInput" type="text" maxlength="16" placeholder="e.g. Mia" class="w-full px-3 py-2 text-xs bg-white text-[#3d2d24] rounded-xl border border-[#d6c5b5] focus:outline-none focus:border-pink-500">
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-[#5e412f] block mb-1">How to Split Slots</label>
+            <select id="duetSplitSelect" class="w-full px-2.5 py-2 text-xs bg-white text-[#3d2d24] rounded-xl border border-[#d6c5b5] focus:outline-none focus:border-pink-500">
+              <option value="alternating">Alternating (1, 3 vs 2, 4)</option>
+              <option value="left-right">Side-by-Side (Left vs Right)</option>
+              <option value="top-bottom">Half & Half (Top vs Bottom)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button id="startDuetSessionBtn" type="button" class="flex-1 py-2.5 px-3 bg-[#8c6747] hover:bg-[#78573b] text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-camera"></i> Mark My Slots
+          </button>
+          <button id="generateDuetLinkBtn" type="button" class="flex-1 py-2.5 px-3 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Create Duet Link
+          </button>
+        </div>
+
+        <!-- Generated Shareable Link & QR Section -->
+        <div id="duetShareResult" class="hidden pt-3 border-t border-[#dfd0c0] space-y-3 text-center">
+          <div class="bg-white p-3 rounded-2xl border border-[#e2d5c7] inline-flex flex-col items-center shadow-inner">
+            <canvas id="duetQrCanvas" width="152" height="152" class="w-36 h-36"></canvas>
+            <span class="text-[10px] font-semibold text-[#8c6747] mt-1.5">Bestie scans with phone camera</span>
+          </div>
+
+          <div class="space-y-1.5 text-left">
+            <label class="text-[10px] font-bold uppercase tracking-wider text-[#7a6455] block">Shareable Duet Link</label>
+            <div class="flex gap-1.5">
+              <input id="duetShareUrlInput" type="text" readonly class="flex-1 px-2.5 py-2 text-[11px] font-mono bg-[#efe4d9] text-[#3d2d24] rounded-xl border border-[#d6c5b5] focus:outline-none">
+              <button id="copyDuetLinkBtn" type="button" class="px-3 py-2 bg-pink-600 hover:bg-pink-700 text-white font-bold text-xs rounded-xl transition shrink-0">
+                Copy Link
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button id="copyDuetCodeBtn" type="button" class="flex-1 py-2 px-3 bg-white hover:bg-[#efe4d9] text-[#5e412f] border border-[#d6c5b5] font-bold text-[11px] rounded-xl transition">
+              <i class="fa-solid fa-key mr-1 text-pink-500"></i> Copy Duet Code
+            </button>
+            <button id="previewGuestDuetBtn" type="button" class="flex-1 py-2 px-3 bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-bold text-[11px] rounded-xl transition">
+              <i class="fa-solid fa-eye mr-1"></i> Test Bestie View
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- JOIN VIEW -->
+      <div id="duetJoinView" class="hidden space-y-3">
+        <div>
+          <label class="text-[11px] font-bold text-[#5e412f] block mb-1">Your Nickname</label>
+          <input id="duetGuestNameInput" type="text" maxlength="16" placeholder="e.g. Chloe" class="w-full px-3 py-2 text-xs bg-white text-[#3d2d24] rounded-xl border border-[#d6c5b5] focus:outline-none focus:border-pink-500">
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-[#5e412f] block mb-1">Paste Bestie's Duet Link or Code</label>
+          <textarea id="duetJoinInput" rows="3" placeholder="Paste the #duet=... link or Duet Code your bestie sent you..." class="w-full px-3 py-2 text-[11px] font-mono bg-white text-[#3d2d24] rounded-xl border border-[#d6c5b5] focus:outline-none focus:border-pink-500"></textarea>
+        </div>
+        <button id="loadDuetCodeBtn" type="button" class="w-full py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5">
+          <span>💖</span> Join & Complete Strip Together
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR CODE MODAL -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-[#faf6f0] border border-[#d6c5b5] max-w-sm w-full rounded-3xl p-6 text-center space-y-4 shadow-2xl relative">
+      <button id="closeQrModalBtn" type="button" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-[#efe4d9] hover:bg-[#dfd0c0] text-[#5e412f] flex items-center justify-center transition">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      <div class="w-12 h-12 rounded-2xl bg-[#a67c52] text-white mx-auto flex items-center justify-center text-xl shadow-md">
+        <i class="fa-solid fa-qrcode"></i>
+      </div>
+      <div>
+        <h3 class="font-bold text-lg text-[#3d2d24]">Scan or Copy Link</h3>
+        <p class="text-xs text-[#8c6747] mt-1">Open this photobooth session on your phone or browser</p>
+      </div>
+      <!-- Dynamic Real QR Code Canvas -->
+      <div class="bg-white p-3.5 rounded-2xl border border-[#e2d5c7] inline-flex items-center justify-center shadow-inner">
+        <canvas id="qrCanvas" width="176" height="176" class="w-44 h-44 mx-auto"></canvas>
+      </div>
+      <!-- Localhost / 127.0.0.1 Helper Notice -->
+      <div id="localhostNotice" class="hidden bg-amber-100/90 border border-amber-300 text-amber-950 text-[11px] rounded-xl p-2.5 text-left leading-relaxed">
+        <strong><i class="fa-solid fa-wifi mr-1"></i> Running on 127.0.0.1:</strong> To open on your phone over Wi-Fi, replace <code class="bg-amber-200/80 px-1 rounded">127.0.0.1</code> with your PC's local IP (e.g. <code class="bg-amber-200/80 px-1 rounded">192.168.1.x</code>) and bind your server to <code class="bg-amber-200/80 px-1 rounded">0.0.0.0</code>.
+      </div>
+      <!-- Live URL Input & Copy Button -->
+      <div class="space-y-2 pt-1">
+        <input id="shareUrlInput" type="text" readonly class="w-full px-3 py-2 text-[11px] font-mono bg-[#efe4d9] text-[#3d2d24] rounded-xl border border-[#d6c5b5] text-center focus:outline-none">
+        <button id="copyLinkBtn" type="button" class="w-full py-2.5 bg-[#8c6747] hover:bg-[#78573b] text-white font-bold text-xs rounded-xl shadow-md transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-copy"></i> Copy Web App Link
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Offscreen Canvas for Photo Strip Render & Export -->
+  <canvas id="exportCanvas" class="hidden"></canvas>
+
+  <!-- JavaScript Logic -->
+  <script>
+    // Core DOM References
+    const webcamEl = document.getElementById('webcam');
+    const cameraCanvas = document.getElementById('cameraCanvas');
+    const cameraPlaceholder = document.getElementById('cameraPlaceholder');
+    const cameraStatusMsg = document.getElementById('cameraStatusMsg');
+    const cameraDot = document.getElementById('cameraDot');
+    const slotIndicatorText = document.getElementById('slotIndicatorText');
+    const countdownOverlay = document.getElementById('countdownOverlay');
+    const countdownText = document.getElementById('countdownText');
+    const flashOverlay = document.getElementById('flashOverlay');
+    const photoStrip = document.getElementById('photoStrip');
+    const gridContainer = document.getElementById('gridContainer');
+    const stickerLayer = document.getElementById('stickerLayer');
+    const leftPanel = document.getElementById('leftPanel');
+    const rightPanel = document.getElementById('rightPanel');
+    const toastNotification = document.getElementById('toastNotification');
+    const toastIcon = document.getElementById('toastIcon');
+    const toastText = document.getElementById('toastText');
+
+    // Non-Blocking Toast Helper
+    let toastTimer = null;
+    function showToast(message, type = 'info') {
+      if (!toastNotification || !toastText) return;
+      toastText.textContent = message;
+      if (toastIcon) {
+        toastIcon.className = type === 'error'
+          ? 'fa-solid fa-circle-exclamation text-rose-400'
+          : 'fa-solid fa-circle-info text-amber-400';
+      }
+      toastNotification.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastNotification.classList.add('opacity-0');
+      }, 2600);
+    }
+
+    // Synthesized Shutter Sound FX (Web Audio API)
+    function playShutterSound() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(900, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(180, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.09);
+      } catch (e) {
+        // Ignore if audio context is blocked before user gesture
+      }
+    }
+
+    // Application State
+    const state = {
+      activeTheme: 'bruno',
+      activeGrid: '4-cut-strip',
+      activeFilter: 'normal',
+      activeBg: null,
+      camBg: 'none',
+      flashMode: 'on',
+      slotCount: 4,
+      currentSlot: 0,
+      photos: [null, null, null, null],
+      isMirrored: true,
+      facingMode: 'user',
+      stream: null,
+      isCountingDown: false,
+      isAutoSnapping: false,
+      duet: {
+        active: false,
+        role: 'host', // 'host' | 'guest'
+        splitMode: 'alternating', // 'alternating' | 'left-right' | 'top-bottom'
+        hostName: 'Bestie 1',
+        guestName: 'Bestie 2',
+        overlayMode: 'pip', // 'pip' | 'ghost'
+        latestShareUrl: '',
+        latestShareCode: ''
+      }
+    };
+
+    // Unicode-Safe Base64 Helpers for Shareable Duet Links
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary);
+    }
+
+    function base64ToUtf8(b64) {
+      const binary = atob(b64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return new TextDecoder().decode(bytes);
+    }
+
+    // Determine Slot Owner ('host' vs 'guest') in Bestie Duet Mode
+    function getSlotOwner(slotIndex) {
+      const mode = state.duet.splitMode;
+      const isTwoCol = state.activeGrid === '4-cut-grid' || state.activeGrid === '6-cut';
+      if (mode === 'left-right' && isTwoCol) {
+        return slotIndex % 2 === 0 ? 'host' : 'guest';
+      }
+      if (mode === 'top-bottom') {
+        return slotIndex < Math.ceil(state.slotCount / 2) ? 'host' : 'guest';
+      }
+      return slotIndex % 2 === 0 ? 'host' : 'guest';
+    }
+
+    // Find Matching Partner Photo for Live Bestie Pose Overlay
+    function getPartnerReferencePhoto(targetSlotIndex) {
+      if (!state.duet.active) return null;
+      const partnerRole = state.duet.role === 'host' ? 'guest' : 'host';
+      // Check adjacent pair slot first (e.g., slot 0 <-> slot 1, slot 2 <-> slot 3)
+      const pairIdx = targetSlotIndex % 2 === 0 ? targetSlotIndex + 1 : targetSlotIndex - 1;
+      if (pairIdx >= 0 && pairIdx < state.slotCount && getSlotOwner(pairIdx) === partnerRole && state.photos[pairIdx]) {
+        return state.photos[pairIdx];
+      }
+      // Fallback to any filled partner slot
+      for (let i = 0; i < state.slotCount; i++) {
+        if (getSlotOwner(i) === partnerRole && state.photos[i]) {
+          return state.photos[i];
+        }
+      }
+      return null;
+    }
+
+    // Update Bestie Duet Banner, Strip Badge & Live Camera Pose Reference
+    function updateDuetUI() {
+      const banner = document.getElementById('duetStatusBanner');
+      const bannerTitle = document.getElementById('duetBannerTitle');
+      const bannerSub = document.getElementById('duetBannerSub');
+      const bannerShareBtn = document.getElementById('duetBannerShareBtn');
+      const stripBadge = document.getElementById('duetStripBadge');
+      const stripBadgeText = document.getElementById('duetStripBadgeText');
+      const poseOverlay = document.getElementById('duetPoseOverlay');
+      const pipImg = document.getElementById('duetPipImg');
+      const ghostImg = document.getElementById('duetGhostImg');
+      const pipLabel = document.getElementById('duetPipLabel');
+      const toggleOverlayBtn = document.getElementById('toggleDuetOverlayModeBtn');
+
+      if (!state.duet.active) {
+        if (banner) banner.classList.add('hidden');
+        if (stripBadge) stripBadge.classList.add('hidden');
+        if (poseOverlay) poseOverlay.classList.add('hidden');
+        return;
+      }
+
+      if (banner) banner.classList.remove('hidden');
+      if (stripBadge) stripBadge.classList.remove('hidden');
+
+      const hostLabel = state.duet.hostName || 'Bestie 1';
+      const guestLabel = state.duet.guestName || 'Bestie 2';
+
+      if (state.duet.role === 'host') {
+        const myIndices = [];
+        for (let i = 0; i < state.slotCount; i++) {
+          if (getSlotOwner(i) === 'host') myIndices.push(i + 1);
+        }
+        if (bannerTitle) bannerTitle.textContent = `Hosting Duet (${hostLabel})`;
+        if (bannerSub) bannerSub.textContent = `Snap Slots ${myIndices.join(' & ')}, then tap Share Link!`;
+        if (bannerShareBtn) bannerShareBtn.textContent = 'Share Link';
+        if (stripBadgeText) stripBadgeText.textContent = `${hostLabel} × Bestie Duet`;
+      } else {
+        const remaining = [];
+        for (let i = 0; i < state.slotCount; i++) {
+          if (getSlotOwner(i) === 'guest' && !state.photos[i]) remaining.push(i + 1);
+        }
+        if (bannerTitle) bannerTitle.textContent = `Duet with ${hostLabel} 💖`;
+        if (bannerSub) {
+          bannerSub.textContent = remaining.length > 0
+            ? `Pose beside ${hostLabel}! Snap Slots ${remaining.join(' & ')}`
+            : `Duet complete! Save your finished strip!`;
+        }
+        if (bannerShareBtn) bannerShareBtn.textContent = 'Duet Info';
+        if (stripBadgeText) stripBadgeText.textContent = `${hostLabel} × ${guestLabel}`;
+      }
+
+      // Show Bestie Reference Pose Overlay if partner photo exists
+      const refPhoto = getPartnerReferencePhoto(state.currentSlot);
+      if (refPhoto && poseOverlay && pipImg && ghostImg) {
+        poseOverlay.classList.remove('hidden');
+        pipImg.src = refPhoto;
+        ghostImg.src = refPhoto;
+        const partnerName = state.duet.role === 'host' ? guestLabel : hostLabel;
+        if (pipLabel) pipLabel.textContent = `💖 ${partnerName}`;
+
+        if (state.duet.overlayMode === 'ghost') {
+          ghostImg.classList.remove('hidden');
+          if (toggleOverlayBtn) toggleOverlayBtn.textContent = 'Card';
+        } else {
+          ghostImg.classList.add('hidden');
+          if (toggleOverlayBtn) toggleOverlayBtn.textContent = 'Ghost';
+        }
+      } else if (poseOverlay) {
+        poseOverlay.classList.add('hidden');
+      }
+    }
+
+    // Compress Photo into Lightweight JPEG for Shareable URL Hash
+    function compressPhotoForDuet(dataUrl) {
+      return new Promise(resolve => {
+        if (!dataUrl) {
+          resolve(null);
+          return;
+        }
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 220;
+          canvas.height = 165;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.48));
+        };
+        img.onerror = () => resolve(null);
+        img.src = dataUrl;
+      });
+    }
+
+    // Start Hosting a Bestie Duet Session
+    function startDuetHostSession() {
+      const nameInput = document.getElementById('duetHostNameInput');
+      const splitSelect = document.getElementById('duetSplitSelect');
+      state.duet.active = true;
+      state.duet.role = 'host';
+      state.duet.hostName = (nameInput && nameInput.value.trim()) || 'Bestie 1';
+      state.duet.splitMode = (splitSelect && splitSelect.value) || 'alternating';
+
+      // Move cursor to first host slot
+      for (let i = 0; i < state.slotCount; i++) {
+        if (getSlotOwner(i) === 'host') {
+          state.currentSlot = i;
+          break;
+        }
+      }
+
+      updateSlotIndicator();
+      renderSlots();
+      updateDuetUI();
+    }
+
+    // Build Shareable Duet Link & Render QR Code
+    async function generateDuetInvite() {
+      startDuetHostSession();
+
+      // Ensure at least one host photo exists (or capture/warn)
+      const hostIndices = [];
+      for (let i = 0; i < state.slotCount; i++) {
+        if (getSlotOwner(i) === 'host') hostIndices.push(i);
+      }
+      const hasAnyHostPhoto = hostIndices.some(idx => Boolean(state.photos[idx]));
+      if (!hasAnyHostPhoto) {
+        showToast('Snap at least 1 of your slots first, then create the link!', 'error');
+        const duetModal = document.getElementById('duetModal');
+        if (duetModal) duetModal.classList.add('hidden');
+        return;
+      }
+
+      showToast('Creating Bestie Duet link...');
+
+      const compressedSlots = await Promise.all(
+        state.photos.map((photo, idx) =>
+          getSlotOwner(idx) === 'host' ? compressPhotoForDuet(photo) : Promise.resolve(null)
+        )
+      );
+
+      const payload = {
+        v: 1,
+        h: state.duet.hostName,
+        s: state.duet.splitMode,
+        t: state.activeTheme,
+        g: state.activeGrid,
+        f: state.activeFilter,
+        b: state.activeBg,
+        p: compressedSlots
+      };
+
+      const encoded = utf8ToBase64(JSON.stringify(payload));
+      const baseUrl = window.location.href.split('#')[0];
+      const shareUrl = `${baseUrl}#duet=${encoded}`;
+
+      state.duet.latestShareUrl = shareUrl;
+      state.duet.latestShareCode = `DUET:${encoded}`;
+
+      const shareResult = document.getElementById('duetShareResult');
+      const shareUrlInput = document.getElementById('duetShareUrlInput');
+      const duetQrCanvas = document.getElementById('duetQrCanvas');
+
+      if (shareUrlInput) shareUrlInput.value = shareUrl;
+      if (shareResult) shareResult.classList.remove('hidden');
+
+      if (typeof QRious !== 'undefined' && duetQrCanvas) {
+        try {
+          new QRious({
+            element: duetQrCanvas,
+            value: shareUrl,
+            size: 152,
+            level: 'L',
+            foreground: '#3d2d24',
+            background: '#ffffff'
+          });
+        } catch (e) {
+          // Fallback if payload exceeds QR dense capacity
+          new QRious({
+            element: duetQrCanvas,
+            value: baseUrl,
+            size: 152,
+            foreground: '#3d2d24',
+            background: '#ffffff'
+          });
+        }
+      }
+
+      showToast('Bestie Duet link ready! Send it to your friend!');
+    }
+
+    // Parse & Load a Bestie Duet Payload (From URL Hash or Pasted Code)
+    function loadDuetPayload(rawInput, guestNameOverride = '') {
+      try {
+        let token = (rawInput || '').trim();
+        if (token.includes('#duet=')) {
+          token = token.split('#duet=')[1].split('&')[0];
+        } else if (token.startsWith('DUET:')) {
+          token = token.slice(5);
+        }
+
+        if (!token) {
+          showToast('Please paste a valid Bestie Duet link or code.', 'error');
+          return false;
+        }
+
+        const data = JSON.parse(base64ToUtf8(token));
+        if (!data || !Array.isArray(data.p)) {
+          showToast('Invalid Bestie Duet data.', 'error');
+          return false;
+        }
+
+        // Apply Host's Theme, Grid, Filter & Strip Background
+        if (data.t) setTheme(data.t);
+        if (data.g) setGrid(data.g);
+        if (data.f) setFilter(data.f);
+        if (data.b) {
+          setBackground(data.b);
+        } else {
+          resetBackground();
+        }
+
+        state.duet.active = true;
+        state.duet.role = 'guest';
+        state.duet.hostName = data.h || 'Bestie 1';
+        state.duet.guestName = guestNameOverride || 'Bestie 2';
+        state.duet.splitMode = data.s || 'alternating';
+
+        // Load Host's Photos into Host Slots
+        for (let i = 0; i < state.slotCount; i++) {
+          state.photos[i] = data.p[i] || null;
+        }
+
+        // Select First Empty Guest Slot
+        const firstGuestSlot = state.photos.findIndex((p, idx) => getSlotOwner(idx) === 'guest' && !p);
+        state.currentSlot = firstGuestSlot !== -1 ? firstGuestSlot : 0;
+
+        updateSlotIndicator();
+        renderSlots();
+        updateDuetUI();
+        return true;
+      } catch (err) {
+        showToast('Could not read Duet link. Check that the full link was copied.', 'error');
+        return false;
+      }
+    }
+
+    // Exit Bestie Duet Mode
+    function exitDuetMode() {
+      state.duet.active = false;
+      state.duet.role = 'host';
+      if (window.location.hash.startsWith('#duet=')) {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      renderSlots();
+      updateDuetUI();
+      showToast('Exited Bestie Duet mode');
+    }
+
+    // Flash & Screen Ring Light Controller
+    function setFlashMode(mode) {
+      state.flashMode = mode;
+      const flashBtn = document.getElementById('flashToggleBtn');
+      const flashLabel = document.getElementById('flashModeLabel');
+      const ringOverlay = document.getElementById('ringLightOverlay');
+
+      if (!flashBtn || !flashLabel) return;
+
+      if (mode === 'on') {
+        flashLabel.textContent = 'Flash On';
+        flashBtn.className = 'h-8 px-2.5 rounded-full bg-amber-400/95 hover:bg-amber-300 backdrop-blur-md border border-amber-200/70 text-[#2a211b] font-bold flex items-center gap-1 text-[11px] shadow-md transition';
+        if (ringOverlay) ringOverlay.classList.add('hidden');
+      } else if (mode === 'ring') {
+        flashLabel.textContent = 'Ring Light';
+        flashBtn.className = 'h-8 px-2.5 rounded-full bg-white hover:bg-amber-50 backdrop-blur-md border border-amber-300 text-[#2a211b] font-bold flex items-center gap-1 text-[11px] shadow-md transition';
+        if (ringOverlay) ringOverlay.classList.remove('hidden');
+      } else {
+        flashLabel.textContent = 'Flash Off';
+        flashBtn.className = 'h-8 px-2.5 rounded-full bg-[#2a211b]/80 hover:bg-[#3d3027] backdrop-blur-md border border-white/15 text-[#f5eae0] font-semibold flex items-center gap-1 text-[11px] transition';
+        if (ringOverlay) ringOverlay.classList.add('hidden');
+      }
+    }
+
+    function cycleFlashMode() {
+      const order = ['on', 'ring', 'off'];
+      const next = order[(order.indexOf(state.flashMode) + 1) % order.length];
+      setFlashMode(next);
+      const messages = {
+        on: 'Flash On — bright screen flash before snap',
+        ring: 'Ring Light On — continuous selfie fill light',
+        off: 'Flash Off'
+      };
+      showToast(messages[next]);
+    }
+
+    // Official Artist Theme Configurations
+    const THEME_CONFIGS = {
+      bruno: { className: 'theme-bruno', headers: ['brunoHeader'], footers: ['brunoFooter'] },
+      olivia: { className: 'theme-olivia', headers: ['oliviaHeader'], footers: ['oliviaFooter'] },
+      lany: { className: 'theme-lany', headers: ['lanyTicketHeader'], footers: ['lanyFooter'] },
+      newjeans: { className: 'theme-newjeans', headers: ['newjeansHeader'], footers: ['newjeansFooter'] },
+      blackpink: { className: 'theme-blackpink', headers: ['blackpinkHeader'], footers: ['blackpinkFooter'] },
+      taylor: { className: 'theme-taylor', headers: [], footers: ['taylorFooter'] },
+      ariana: { className: 'theme-ariana', headers: [], footers: ['arianaFooter'] },
+      aespa: { className: 'theme-aespa', headers: [], footers: ['aespaFooter'] },
+      bts: { className: 'theme-bts', headers: [], footers: ['btsFooter'] }
+    };
+
+    // Grid Configurations
+    const GRID_CONFIGS = {
+      '2-cut': { count: 2, colsClass: 'grid-cols-1', aspectClass: 'aspect-[4/3]' },
+      '3-cut': { count: 3, colsClass: 'grid-cols-1', aspectClass: 'aspect-[4/3]' },
+      '4-cut-strip': { count: 4, colsClass: 'grid-cols-1', aspectClass: 'aspect-[4/3]' },
+      '4-cut-grid': { count: 4, colsClass: 'grid-cols-2', aspectClass: 'aspect-[4/3]' },
+      '6-cut': { count: 6, colsClass: 'grid-cols-2', aspectClass: 'aspect-[4/3]' }
+    };
+
+    // CSS Filter Map for Live Preview & Export Baking
+    const FILTER_CSS_MAP = {
+      normal: 'none',
+      bw: 'grayscale(100%) contrast(120%)',
+      mono: 'grayscale(100%) brightness(90%) contrast(150%)',
+      pastel: 'saturate(140%) contrast(90%) brightness(110%) hue-rotate(330deg)',
+      vintage: 'sepia(40%) contrast(110%) brightness(95%) hue-rotate(-10deg)',
+      cyber: 'saturate(180%) contrast(115%) hue-rotate(170deg)'
+    };
+
+    // Photo Strip Custom Background Presets
+    const BG_PRESETS = {
+      white: { label: 'White', stripBg: '#ffffff', stripText: '#18181b', stripBorder: '#d4d4d8' },
+      purple: { label: 'Purple', stripBg: '#e9d5ff', stripText: '#3b0764', stripBorder: '#9333ea' },
+      blue: { label: 'Blue', stripBg: '#dbeafe', stripText: '#1e3a8a', stripBorder: '#3b82f6' },
+      pink: { label: 'Pink', stripBg: '#fce7f3', stripText: '#831843', stripBorder: '#ec4899' },
+      yellow: { label: 'Yellow', stripBg: '#fef9c3', stripText: '#713f12', stripBorder: '#eab308' },
+      brown: { label: 'Brown', stripBg: '#d6c5b5', stripText: '#3d2d24', stripBorder: '#78573b' },
+      gray: { label: 'Gray', stripBg: '#e5e7eb', stripText: '#1f2937', stripBorder: '#6b7280' }
+    };
+
+    // Camera Virtual Background (Green Screen & Studio Colors)
+    const CAM_BG_PRESETS = {
+      none: { label: 'Off', color: null },
+      green: { label: 'Green Screen', color: '#00b140' },
+      white: { label: 'White', color: '#ffffff' },
+      gray: { label: 'Gray', color: '#9ca3af' },
+      purple: { label: 'Purple', color: '#c084fc' },
+      blue: { label: 'Blue', color: '#93c5fd' },
+      pink: { label: 'Pink', color: '#f9a8d4' },
+      yellow: { label: 'Yellow', color: '#fde047' },
+      brown: { label: 'Brown', color: '#8c6747' }
+    };
+
+    // AI Person Segmentation Engine (MediaPipe SelfieSegmentation)
+    let selfieSegmentation = null;
+    let isSegmentationReady = false;
+    let isProcessingSegFrame = false;
+
+    function onSegmentationResults(results) {
+      if (!cameraCanvas || state.camBg === 'none') return;
+      const preset = CAM_BG_PRESETS[state.camBg];
+      if (!preset || !preset.color) return;
+
+      const width = results.image.width || webcamEl.videoWidth || 640;
+      const height = results.image.height || webcamEl.videoHeight || 480;
+      if (cameraCanvas.width !== width || cameraCanvas.height !== height) {
+        cameraCanvas.width = width;
+        cameraCanvas.height = height;
+      }
+
+      const ctx = cameraCanvas.getContext('2d');
+      ctx.save();
+      ctx.clearRect(0, 0, width, height);
+
+      // 1. Draw person segmentation mask
+      ctx.drawImage(results.segmentationMask, 0, 0, width, height);
+
+      // 2. Keep only the person from the live camera frame
+      ctx.globalCompositeOperation = 'source-in';
+      ctx.drawImage(results.image, 0, 0, width, height);
+
+      // 3. Fill virtual green screen / studio color behind the person
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.fillStyle = preset.color;
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.restore();
+    }
+
+    async function ensureSegmentationReady() {
+      if (isSegmentationReady && selfieSegmentation) return true;
+      if (typeof SelfieSegmentation === 'undefined') {
+        showToast('AI Green Screen engine still loading, please wait a moment...', 'error');
+        return false;
+      }
+
+      try {
+        showToast('Starting AI Camera Green Screen...');
+        selfieSegmentation = new SelfieSegmentation({
+          locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+        });
+        selfieSegmentation.setOptions({
+          modelSelection: 1,
+          selfieMode: false
+        });
+        selfieSegmentation.onResults(onSegmentationResults);
+        await selfieSegmentation.initialize();
+        isSegmentationReady = true;
+        return true;
+      } catch (err) {
+        showToast('AI background removal unavailable in this browser.', 'error');
+        return false;
+      }
+    }
+
+    function startSegmentationLoop() {
+      async function processNextFrame() {
+        if (state.camBg === 'none') return;
+        if (
+          selfieSegmentation &&
+          isSegmentationReady &&
+          !isProcessingSegFrame &&
+          webcamEl &&
+          webcamEl.readyState >= 2 &&
+          webcamEl.videoWidth > 0
+        ) {
+          isProcessingSegFrame = true;
+          try {
+            await selfieSegmentation.send({ image: webcamEl });
+          } catch (e) {
+            // Skip transient frame errors
+          } finally {
+            isProcessingSegFrame = false;
+          }
+        }
+        if (state.camBg !== 'none') {
+          requestAnimationFrame(processNextFrame);
+        }
+      }
+      requestAnimationFrame(processNextFrame);
+    }
+
+    async function setCamBackground(camBgKey) {
+      const preset = CAM_BG_PRESETS[camBgKey];
+      if (!preset) return;
+
+      document.querySelectorAll('.cam-bg-option').forEach(btn => {
+        const isSelected = btn.dataset.camBg === camBgKey;
+        btn.classList.toggle('border-[#8c6747]', isSelected);
+        btn.classList.toggle('border-[#d6c5b5]', !isSelected);
+      });
+
+      if (camBgKey === 'none') {
+        state.camBg = 'none';
+        if (cameraCanvas) cameraCanvas.classList.add('hidden');
+        if (webcamEl) webcamEl.classList.remove('opacity-0', 'pointer-events-none');
+        showToast('Camera virtual background turned off');
+        return;
+      }
+
+      const ready = await ensureSegmentationReady();
+      if (!ready) {
+        setCamBackground('none');
+        return;
+      }
+
+      state.camBg = camBgKey;
+      if (cameraCanvas) {
+        cameraCanvas.style.filter = FILTER_CSS_MAP[state.activeFilter] || 'none';
+        cameraCanvas.classList.remove('hidden');
+      }
+      if (webcamEl) {
+        webcamEl.classList.add('opacity-0', 'pointer-events-none');
+      }
+
+      startSegmentationLoop();
+      showToast(`Camera background: ${preset.label}`);
+    }
+
+    // Update Slot Indicator Badge
+    function updateSlotIndicator() {
+      if (slotIndicatorText) {
+        slotIndicatorText.textContent = `Slot ${state.currentSlot + 1} of ${state.slotCount}`;
+      }
+    }
+
+    // Initialize Webcam Stream
+    async function initCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showCameraFallback('Browser camera API unavailable. Use Upload Photos below!');
+        return;
+      }
+
+      try {
+        if (state.stream) {
+          state.stream.getTracks().forEach(track => track.stop());
+        }
+
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 960 } },
+            audio: false
+          });
+        } catch (primaryErr) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+
+        state.stream = stream;
+        webcamEl.srcObject = stream;
+        await webcamEl.play().catch(() => {});
+        cameraPlaceholder.classList.add('hidden');
+        cameraDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+      } catch (err) {
+        const isInsecure = window.location.protocol !== 'https:' &&
+          window.location.hostname !== 'localhost' &&
+          window.location.hostname !== '127.0.0.1';
+        const msg = isInsecure
+          ? 'Camera blocked on non-HTTPS IP. Use localhost/127.0.0.1 or Upload Photos!'
+          : 'Camera permission denied or no webcam found. You can Upload Photos instead!';
+        showCameraFallback(msg);
+      }
+    }
+
+    function showCameraFallback(message) {
+      if (cameraStatusMsg) cameraStatusMsg.textContent = message;
+      if (cameraPlaceholder) cameraPlaceholder.classList.remove('hidden');
+      if (cameraDot) cameraDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+    }
+
+    // Theme Switcher Logic
+    function setTheme(themeKey) {
+      const config = THEME_CONFIGS[themeKey];
+      if (!config) return;
+      state.activeTheme = themeKey;
+
+      Object.values(THEME_CONFIGS).forEach(t => photoStrip.classList.remove(t.className));
+      photoStrip.classList.add(config.className);
+
+      // Re-apply custom strip background override if active
+      if (state.activeBg && BG_PRESETS[state.activeBg]) {
+        applyStripBgStyles(state.activeBg);
+      }
+
+      document.querySelectorAll('.theme-header').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.theme-footer').forEach(el => el.classList.add('hidden'));
+
+      config.headers.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('hidden');
+      });
+      config.footers.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('hidden');
+      });
+
+      document.querySelectorAll('.theme-option').forEach(btn => {
+        const isSelected = btn.dataset.theme === themeKey;
+        btn.classList.toggle('ring-2', isSelected);
+        btn.classList.toggle('ring-[#8c6747]', isSelected);
+      });
+    }
+
+    // Grid Layout Switcher Logic
+    function setGrid(gridKey) {
+      const config = GRID_CONFIGS[gridKey];
+      if (!config) return;
+      state.activeGrid = gridKey;
+      state.slotCount = config.count;
+
+      const updatedPhotos = new Array(config.count).fill(null);
+      for (let i = 0; i < Math.min(state.photos.length, config.count); i++) {
+        updatedPhotos[i] = state.photos[i];
+      }
+      state.photos = updatedPhotos;
+      if (state.currentSlot >= config.count) {
+        state.currentSlot = 0;
+      }
+
+      document.querySelectorAll('.grid-option').forEach(btn => {
+        const isSelected = btn.dataset.grid === gridKey;
+        btn.classList.toggle('border-[#8c6747]', isSelected);
+        btn.classList.toggle('border-[#d6c5b5]', !isSelected);
+      });
+
+      renderSlots();
+      updateSlotIndicator();
+      updateDuetUI();
+    }
+
+    // Filter Switcher Logic
+    function setFilter(filterKey) {
+      state.activeFilter = filterKey;
+      const filterCss = FILTER_CSS_MAP[filterKey] || 'none';
+      if (webcamEl) {
+        webcamEl.style.filter = filterCss;
+      }
+      if (cameraCanvas) {
+        cameraCanvas.style.filter = filterCss;
+      }
+
+      document.querySelectorAll('.filter-option').forEach(btn => {
+        const isSelected = btn.dataset.filter === filterKey;
+        btn.classList.toggle('border-[#8c6747]', isSelected);
+        btn.classList.toggle('border-[#d6c5b5]', !isSelected);
+      });
+
+      renderSlots();
+    }
+
+    // Photo Strip Background Switcher Logic
+    function applyStripBgStyles(bgKey) {
+      const preset = BG_PRESETS[bgKey];
+      if (!preset) return;
+
+      photoStrip.style.background = preset.stripBg;
+      photoStrip.style.backgroundImage = 'none';
+      photoStrip.style.color = preset.stripText;
+      photoStrip.style.borderColor = preset.stripBorder;
+    }
+
+    function setBackground(bgKey) {
+      const preset = BG_PRESETS[bgKey];
+      if (!preset) return;
+      state.activeBg = bgKey;
+      applyStripBgStyles(bgKey);
+
+      document.querySelectorAll('.bg-option').forEach(btn => {
+        const isSelected = btn.dataset.bg === bgKey;
+        btn.classList.toggle('border-[#8c6747]', isSelected);
+        btn.classList.toggle('border-[#d6c5b5]', !isSelected);
+      });
+
+      showToast(`Photo strip background set to ${preset.label}`);
+    }
+
+    function resetBackground() {
+      state.activeBg = null;
+      photoStrip.style.background = '';
+      photoStrip.style.backgroundImage = '';
+      photoStrip.style.color = '';
+      photoStrip.style.borderColor = '';
+
+      document.querySelectorAll('.bg-option').forEach(btn => {
+        btn.classList.remove('border-[#8c6747]');
+        btn.classList.add('border-[#d6c5b5]');
+      });
+
+      showToast('Restored Theme Default strip background');
+    }
+
+    // Render Photo Slots into #gridContainer
+    function renderSlots() {
+      const config = GRID_CONFIGS[state.activeGrid] || GRID_CONFIGS['4-cut-strip'];
+      gridContainer.className = `w-full grid ${config.colsClass} gap-2.5 relative z-20`;
+      gridContainer.innerHTML = '';
+
+      for (let i = 0; i < state.slotCount; i++) {
+        const isSelected = i === state.currentSlot;
+        const photoData = state.photos[i];
+
+        const slotDiv = document.createElement('div');
+        slotDiv.className = `slot-frame relative ${config.aspectClass} w-full rounded-xl overflow-hidden bg-black/25 border-2 ${
+          isSelected ? 'ring-2 ring-amber-400 border-amber-400' : 'border-white/25'
+        } cursor-pointer group transition flex items-center justify-center`;
+
+        slotDiv.addEventListener('click', () => {
+          state.currentSlot = i;
+          updateSlotIndicator();
+          renderSlots();
+          updateDuetUI();
+          showToast(`Selected Slot ${i + 1}`);
+        });
+
+        const slotOwner = state.duet.active ? getSlotOwner(i) : null;
+
+        if (photoData) {
+          const img = document.createElement('img');
+          img.src = photoData;
+          img.alt = `Photo ${i + 1}`;
+          img.className = `slot-photo w-full h-full object-cover filter-${state.activeFilter}`;
+          slotDiv.appendChild(img);
+
+          if (state.duet.active) {
+            const ownerTag = document.createElement('span');
+            ownerTag.className = 'slot-ui-badge absolute top-1.5 left-1.5 bg-pink-600/85 text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow';
+            ownerTag.textContent = slotOwner === 'host'
+              ? `💖 ${state.duet.hostName || 'Bestie 1'}`
+              : `✨ ${state.duet.guestName || 'You'}`;
+            slotDiv.appendChild(ownerTag);
+          }
+
+          const badge = document.createElement('span');
+          badge.className = 'slot-ui-badge absolute bottom-1.5 right-1.5 bg-black/65 text-white text-[10px] font-bold px-2 py-0.5 rounded-full opacity-0 group-hover:opacity-100 transition';
+          badge.textContent = `#${i + 1} Retake`;
+          slotDiv.appendChild(badge);
+        } else {
+          let slotLabel = `Slot ${i + 1}`;
+          let slotSub = '';
+          if (state.duet.active) {
+            const isMyTurn = slotOwner === state.duet.role;
+            slotLabel = isMyTurn ? `Your Pose #${i + 1}` : `Bestie's Slot #${i + 1}`;
+            slotSub = isMyTurn ? 'Snap here!' : 'Waiting for bestie 👯';
+          }
+          slotDiv.innerHTML = `
+            <div class="flex flex-col items-center justify-center text-center p-2 opacity-80">
+              <i class="fa-solid ${state.duet.active && slotOwner !== state.duet.role ? 'fa-user-group' : 'fa-camera'} text-base mb-1"></i>
+              <span class="text-[10px] font-bold uppercase tracking-wider">${slotLabel}</span>
+              ${slotSub ? `<span class="text-[9px] opacity-80 mt-0.5">${slotSub}</span>` : ''}
+            </div>
+          `;
+        }
+
+        gridContainer.appendChild(slotDiv);
+      }
+    }
+
+    // Mobile View Switcher
+    function switchMobileView(view) {
+      const camBtn = document.getElementById('mobileShowCamBtn');
+      const prevBtn = document.getElementById('mobileShowPreviewBtn');
+      if (view === 'preview') {
+        leftPanel.classList.add('hidden', 'lg:flex');
+        rightPanel.classList.remove('hidden');
+        rightPanel.classList.add('flex');
+        if (camBtn && prevBtn) {
+          prevBtn.className = 'px-4 py-2 rounded-full text-xs font-bold transition text-white bg-[#8c6747] shadow-md flex items-center gap-1.5';
+          camBtn.className = 'px-4 py-2 rounded-full text-xs font-bold transition text-[#d8c5b3] hover:text-white flex items-center gap-1.5';
+        }
+      } else {
+        rightPanel.classList.add('hidden');
+        rightPanel.classList.remove('flex');
+        leftPanel.classList.remove('hidden');
+        if (camBtn && prevBtn) {
+          camBtn.className = 'px-4 py-2 rounded-full text-xs font-bold transition text-white bg-[#8c6747] shadow-md flex items-center gap-1.5';
+          prevBtn.className = 'px-4 py-2 rounded-full text-xs font-bold transition text-[#d8c5b3] hover:text-white flex items-center gap-1.5';
+        }
+      }
+    }
+
+    // Capture Current Webcam Frame
+    function captureFrame() {
+      if (!webcamEl || !webcamEl.videoWidth || !webcamEl.videoHeight) {
+        showToast('Webcam not active — click Upload to add photos!', 'error');
+        return false;
+      }
+
+      const useSegmentedCanvas = state.camBg !== 'none' && cameraCanvas && cameraCanvas.width > 0;
+      const sourceEl = useSegmentedCanvas ? cameraCanvas : webcamEl;
+      const srcWidth = useSegmentedCanvas ? cameraCanvas.width : webcamEl.videoWidth;
+      const srcHeight = useSegmentedCanvas ? cameraCanvas.height : webcamEl.videoHeight;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = srcWidth;
+      canvas.height = srcHeight;
+      const ctx = canvas.getContext('2d');
+
+      if (state.isMirrored) {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(sourceEl, 0, 0, canvas.width, canvas.height);
+
+      state.photos[state.currentSlot] = canvas.toDataURL('image/png');
+
+      // Shutter Sound & Post-Capture Flash Fade
+      if (state.flashMode !== 'off') {
+        flashOverlay.classList.remove('flash-active');
+        void flashOverlay.offsetWidth;
+        flashOverlay.classList.add('flash-active');
+      }
+      playShutterSound();
+
+      // Advance to next empty slot or wrap around
+      if (state.duet.active) {
+        const myRole = state.duet.role;
+        const nextMyEmpty = state.photos.findIndex(
+          (p, idx) => idx > state.currentSlot && getSlotOwner(idx) === myRole && p === null
+        );
+        const anyMyEmpty = state.photos.findIndex(
+          (p, idx) => getSlotOwner(idx) === myRole && p === null
+        );
+        if (nextMyEmpty !== -1) {
+          state.currentSlot = nextMyEmpty;
+        } else if (anyMyEmpty !== -1) {
+          state.currentSlot = anyMyEmpty;
+        } else {
+          state.currentSlot = (state.currentSlot + 1) % state.slotCount;
+          if (myRole === 'host') {
+            showToast('Your duet slots are done! Tap "Share Link" to send to your bestie!');
+          } else {
+            showToast('🎉 Bestie Duet Complete! Save your finished strip!');
+          }
+        }
+      } else {
+        const nextEmpty = state.photos.findIndex((p, idx) => idx > state.currentSlot && p === null);
+        if (nextEmpty !== -1) {
+          state.currentSlot = nextEmpty;
+        } else {
+          state.currentSlot = (state.currentSlot + 1) % state.slotCount;
+        }
+      }
+
+      updateSlotIndicator();
+      renderSlots();
+      updateDuetUI();
+      return true;
+    }
+
+    // 3-Second Countdown Snap
+    function runCountdownSnap(seconds = 3) {
+      return new Promise(resolve => {
+        if (!webcamEl || !webcamEl.videoWidth) {
+          showToast('Camera unavailable — use Upload to add photos!', 'error');
+          resolve(false);
+          return;
+        }
+
+        state.isCountingDown = true;
+        let remaining = seconds;
+        countdownText.textContent = remaining;
+        countdownOverlay.classList.remove('hidden');
+
+        const interval = setInterval(() => {
+          remaining -= 1;
+          if (remaining > 0) {
+            countdownText.textContent = remaining;
+          } else {
+            clearInterval(interval);
+            countdownOverlay.classList.add('hidden');
+
+            // Pre-flash screen illumination before capturing frame
+            if (state.flashMode !== 'off') {
+              flashOverlay.classList.remove('flash-active', 'opacity-0');
+              flashOverlay.classList.add('opacity-100');
+              setTimeout(() => {
+                state.isCountingDown = false;
+                const ok = captureFrame();
+                flashOverlay.classList.remove('opacity-100');
+                flashOverlay.classList.add('opacity-0');
+                resolve(ok);
+              }, 180);
+            } else {
+              state.isCountingDown = false;
+              const ok = captureFrame();
+              resolve(ok);
+            }
+          }
+        }, 900);
+      });
+    }
+
+    // Auto-Snap All Empty Slots Sequentially
+    async function runAutoSnapSeries() {
+      if (state.isCountingDown || state.isAutoSnapping) return;
+      if (!webcamEl || !webcamEl.videoWidth) {
+        showToast('Camera unavailable — use Upload to add photos!', 'error');
+        return;
+      }
+
+      state.isAutoSnapping = true;
+      showToast('Starting Auto-Snap sequence!');
+
+      for (let i = 0; i < state.slotCount; i++) {
+        state.currentSlot = i;
+        updateSlotIndicator();
+        renderSlots();
+        const ok = await runCountdownSnap(3);
+        if (!ok) break;
+      }
+
+      state.isAutoSnapping = false;
+      showToast('Photo strip sequence complete!');
+      if (window.innerWidth < 1024) {
+        switchMobileView('preview');
+      }
+    }
+
+    // Multi-File Upload Handler
+    function handleFileUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+
+      let targetSlot = state.currentSlot;
+      files.slice(0, state.slotCount).forEach((file, index) => {
+        const slotIndex = (targetSlot + index) % state.slotCount;
+        const reader = new FileReader();
+        reader.onload = e => {
+          state.photos[slotIndex] = e.target.result;
+          if (index === Math.min(files.length, state.slotCount) - 1) {
+            state.currentSlot = (slotIndex + 1) % state.slotCount;
+            updateSlotIndicator();
+            renderSlots();
+            showToast(`Uploaded ${Math.min(files.length, state.slotCount)} photo(s)!`);
+            if (window.innerWidth < 1024) {
+              switchMobileView('preview');
+            }
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+
+      event.target.value = '';
+    }
+
+    // Draggable Emoji Stickers
+    function addSticker(emoji) {
+      const sticker = document.createElement('div');
+      const randomLeft = 20 + Math.floor(Math.random() * 55);
+      const randomTop = 18 + Math.floor(Math.random() * 60);
+      const randomRot = -15 + Math.floor(Math.random() * 31);
+
+      sticker.className = 'sticker-item pointer-events-auto absolute text-3xl sm:text-4xl drop-shadow-md select-none';
+      sticker.style.left = `${randomLeft}%`;
+      sticker.style.top = `${randomTop}%`;
+      sticker.style.transform = `translate(-50%, -50%) rotate(${randomRot}deg)`;
+      sticker.innerHTML = `
+        <span>${emoji}</span>
+        <button type="button" class="delete-sticker-btn hidden absolute -top-2 -right-2 w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold items-center justify-center shadow">×</button>
+      `;
+
+      const removeBtn = sticker.querySelector('.delete-sticker-btn');
+      removeBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        sticker.remove();
+      });
+
+      // Drag Logic (Pointer Events for Mouse + Touch)
+      let isDragging = false;
+      sticker.addEventListener('pointerdown', e => {
+        if (e.target === removeBtn) return;
+        isDragging = true;
+        sticker.setPointerCapture(e.pointerId);
+      });
+
+      sticker.addEventListener('pointermove', e => {
+        if (!isDragging) return;
+        const rect = stickerLayer.getBoundingClientRect();
+        const xPct = Math.max(5, Math.min(95, ((e.clientX - rect.left) / rect.width) * 100));
+        const yPct = Math.max(5, Math.min(95, ((e.clientY - rect.top) / rect.height) * 100));
+        sticker.style.left = `${xPct}%`;
+        sticker.style.top = `${yPct}%`;
+      });
+
+      sticker.addEventListener('pointerup', e => {
+        isDragging = false;
+        if (sticker.hasPointerCapture(e.pointerId)) {
+          sticker.releasePointerCapture(e.pointerId);
+        }
+      });
+
+      stickerLayer.appendChild(sticker);
+      if (window.innerWidth < 1024) {
+        switchMobileView('preview');
+      }
+    }
+
+    // Bake CSS Filter into Image DataURL for html2canvas Export
+    function bakeImageFilter(src, filterCss) {
+      return new Promise(resolve => {
+        if (!src || !filterCss || filterCss === 'none') {
+          resolve(src);
+          return;
+        }
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth || img.width;
+          canvas.height = img.naturalHeight || img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.filter = filterCss;
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => resolve(src);
+        img.src = src;
+      });
+    }
+
+    // Export & Download High-Resolution Photo Strip PNG
+    async function downloadPhotoStrip() {
+      if (typeof html2canvas === 'undefined') {
+        showToast('Export engine still loading, please try again.', 'error');
+        return;
+      }
+
+      const downloadBtn = document.getElementById('downloadStripBtn');
+      if (downloadBtn) downloadBtn.disabled = true;
+      showToast('Rendering HD photo strip...');
+
+      // Ensure rightPanel is temporarily visible on mobile so html2canvas captures full dimensions
+      const wasHiddenOnMobile = rightPanel.classList.contains('hidden');
+      if (wasHiddenOnMobile) {
+        rightPanel.classList.remove('hidden');
+        rightPanel.classList.add('flex');
+      }
+
+      // Remove active slot highlight rings & retake badges during capture
+      const slotFrames = Array.from(gridContainer.querySelectorAll('.slot-frame'));
+      slotFrames.forEach(frame => {
+        frame.classList.remove('ring-2', 'ring-amber-400', 'border-amber-400');
+        frame.classList.add('border-white/25');
+      });
+      const slotUiBadges = Array.from(gridContainer.querySelectorAll('.slot-ui-badge'));
+      slotUiBadges.forEach(badge => badge.classList.add('hidden'));
+
+      // Bake CSS filters directly into <img> src so html2canvas preserves them accurately
+      const slotImgs = Array.from(gridContainer.querySelectorAll('.slot-photo'));
+      const originalSrcs = slotImgs.map(img => img.src);
+      const filterCss = FILTER_CSS_MAP[state.activeFilter] || 'none';
+
+      try {
+        if (filterCss !== 'none') {
+          const bakedSrcs = await Promise.all(originalSrcs.map(src => bakeImageFilter(src, filterCss)));
+          slotImgs.forEach((img, idx) => {
+            img.src = bakedSrcs[idx];
+          });
+        }
+
+        const canvas = await html2canvas(photoStrip, {
+          scale: 3,
+          useCORS: true,
+          backgroundColor: null,
+          logging: false
+        });
+
+        const link = document.createElement('a');
+        link.download = `memory-box-${state.activeTheme}-${Date.now()}.png`;
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        showToast('Photo strip saved!');
+      } catch (err) {
+        showToast('Failed to export photo strip.', 'error');
+      } finally {
+        // Restore original image srcs & UI state
+        slotImgs.forEach((img, idx) => {
+          img.src = originalSrcs[idx];
+        });
+        renderSlots();
+        if (wasHiddenOnMobile) {
+          rightPanel.classList.add('hidden');
+          rightPanel.classList.remove('flex');
+        }
+        if (downloadBtn) downloadBtn.disabled = false;
+      }
+    }
+
+    // QR Code Modal Logic
+    function openQrModal() {
+      const qrModal = document.getElementById('qrModal');
+      const qrCanvas = document.getElementById('qrCanvas');
+      const shareUrlInput = document.getElementById('shareUrlInput');
+      const localhostNotice = document.getElementById('localhostNotice');
+
+      const currentUrl = window.location.href;
+      if (shareUrlInput) shareUrlInput.value = currentUrl;
+
+      const host = window.location.hostname;
+      if (localhostNotice) {
+        if (host === '127.0.0.1' || host === 'localhost') {
+          localhostNotice.classList.remove('hidden');
+        } else {
+          localhostNotice.classList.add('hidden');
+        }
+      }
+
+      if (typeof QRious !== 'undefined' && qrCanvas) {
+        new QRious({
+          element: qrCanvas,
+          value: currentUrl,
+          size: 176,
+          foreground: '#3d2d24',
+          background: '#ffffff'
+        });
+      }
+
+      if (qrModal) qrModal.classList.remove('hidden');
+    }
+
+    // Event Listeners Wiring
+    document.addEventListener('DOMContentLoaded', () => {
+      // Tab Navigation
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            const active = b.dataset.tab === target;
+            b.classList.toggle('border-[#8c6747]', active);
+            b.classList.toggle('text-[#6e4e37]', active);
+            b.classList.toggle('border-transparent', !active);
+            b.classList.toggle('text-[#8c786a]', !active);
+          });
+          document.querySelectorAll('.tab-content').forEach(panel => {
+            panel.classList.toggle('hidden', panel.id !== `tab-${target}`);
+          });
+        });
+      });
+
+      // Theme, Grid, Filter, Sticker, Background Buttons
+      document.querySelectorAll('.theme-option').forEach(btn => {
+        btn.addEventListener('click', () => setTheme(btn.dataset.theme));
+      });
+      document.querySelectorAll('.grid-option').forEach(btn => {
+        btn.addEventListener('click', () => setGrid(btn.dataset.grid));
+      });
+      document.querySelectorAll('.filter-option').forEach(btn => {
+        btn.addEventListener('click', () => setFilter(btn.dataset.filter));
+      });
+      document.querySelectorAll('.sticker-btn').forEach(btn => {
+        btn.addEventListener('click', () => addSticker(btn.textContent.trim()));
+      });
+      document.querySelectorAll('.sticker-cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const cat = btn.dataset.stickerCat;
+          document.querySelectorAll('.sticker-cat-btn').forEach(b => {
+            const active = b.dataset.stickerCat === cat;
+            b.className = active
+              ? 'sticker-cat-btn px-2.5 py-1 rounded-full bg-[#8c6747] text-white transition'
+              : 'sticker-cat-btn px-2.5 py-1 rounded-full bg-[#faf6f0] text-[#5e412f] border border-[#d8c7b7] hover:bg-[#ebdcd0] transition';
+          });
+          document.querySelectorAll('.sticker-btn').forEach(stickerBtn => {
+            const show = cat === 'all' || stickerBtn.dataset.cat === cat;
+            stickerBtn.classList.toggle('hidden', !show);
+            stickerBtn.classList.toggle('flex', show);
+          });
+        });
+      });
+      document.querySelectorAll('.bg-option').forEach(btn => {
+        btn.addEventListener('click', () => setBackground(btn.dataset.bg));
+      });
+      document.querySelectorAll('.cam-bg-option').forEach(btn => {
+        btn.addEventListener('click', () => setCamBackground(btn.dataset.camBg));
+      });
+
+      // Reset & Clear Buttons
+      const resetBgBtn = document.getElementById('resetBgBtn');
+      if (resetBgBtn) resetBgBtn.addEventListener('click', resetBackground);
+
+      const resetCamBgBtn = document.getElementById('resetCamBgBtn');
+      if (resetCamBgBtn) resetCamBgBtn.addEventListener('click', () => setCamBackground('none'));
+
+      const clearStickersBtn = document.getElementById('clearStickersBtn');
+      if (clearStickersBtn) {
+        clearStickersBtn.addEventListener('click', () => {
+          stickerLayer.innerHTML = '';
+          showToast('All stickers cleared');
+        });
+      }
+
+      const resetAppBtn = document.getElementById('resetAppBtn');
+      if (resetAppBtn) {
+        resetAppBtn.addEventListener('click', () => {
+          state.photos = new Array(state.slotCount).fill(null);
+          state.currentSlot = 0;
+          stickerLayer.innerHTML = '';
+          exitDuetMode();
+          resetBackground();
+          setCamBackground('none');
+          setFilter('normal');
+          updateSlotIndicator();
+          renderSlots();
+          showToast('Photobooth reset!');
+        });
+      }
+
+      // Bestie Duet Modal & Controls Wiring
+      const duetModal = document.getElementById('duetModal');
+      const duetModalBtn = document.getElementById('duetModalBtn');
+      const closeDuetModalBtn = document.getElementById('closeDuetModalBtn');
+      const duetTabHostBtn = document.getElementById('duetTabHostBtn');
+      const duetTabJoinBtn = document.getElementById('duetTabJoinBtn');
+      const duetHostView = document.getElementById('duetHostView');
+      const duetJoinView = document.getElementById('duetJoinView');
+
+      function switchDuetModalTab(tab) {
+        if (!duetHostView || !duetJoinView || !duetTabHostBtn || !duetTabJoinBtn) return;
+        const isHost = tab === 'host';
+        duetHostView.classList.toggle('hidden', !isHost);
+        duetJoinView.classList.toggle('hidden', isHost);
+        duetTabHostBtn.className = isHost
+          ? 'py-2 rounded-xl text-xs font-bold bg-white text-[#3d2d24] shadow-xs transition'
+          : 'py-2 rounded-xl text-xs font-bold text-[#7a6455] hover:text-[#3d2d24] transition';
+        duetTabJoinBtn.className = !isHost
+          ? 'py-2 rounded-xl text-xs font-bold bg-white text-[#3d2d24] shadow-xs transition'
+          : 'py-2 rounded-xl text-xs font-bold text-[#7a6455] hover:text-[#3d2d24] transition';
+      }
+
+      if (duetModalBtn && duetModal) {
+        duetModalBtn.addEventListener('click', () => {
+          switchDuetModalTab(state.duet.active && state.duet.role === 'guest' ? 'join' : 'host');
+          duetModal.classList.remove('hidden');
+        });
+      }
+      if (closeDuetModalBtn && duetModal) {
+        closeDuetModalBtn.addEventListener('click', () => duetModal.classList.add('hidden'));
+      }
+      if (duetModal) {
+        duetModal.addEventListener('click', e => {
+          if (e.target === duetModal) duetModal.classList.add('hidden');
+        });
+      }
+      if (duetTabHostBtn) duetTabHostBtn.addEventListener('click', () => switchDuetModalTab('host'));
+      if (duetTabJoinBtn) duetTabJoinBtn.addEventListener('click', () => switchDuetModalTab('join'));
+
+      const startDuetSessionBtn = document.getElementById('startDuetSessionBtn');
+      if (startDuetSessionBtn) {
+        startDuetSessionBtn.addEventListener('click', () => {
+          startDuetHostSession();
+          if (duetModal) duetModal.classList.add('hidden');
+          showToast('Your duet slots are marked! Snap your photos now!');
+        });
+      }
+
+      const generateDuetLinkBtn = document.getElementById('generateDuetLinkBtn');
+      if (generateDuetLinkBtn) {
+        generateDuetLinkBtn.addEventListener('click', generateDuetInvite);
+      }
+
+      const duetBannerShareBtn = document.getElementById('duetBannerShareBtn');
+      if (duetBannerShareBtn) {
+        duetBannerShareBtn.addEventListener('click', async () => {
+          if (duetModal) {
+            switchDuetModalTab(state.duet.role === 'guest' ? 'join' : 'host');
+            duetModal.classList.remove('hidden');
+          }
+          if (state.duet.role === 'host') {
+            await generateDuetInvite();
+          }
+        });
+      }
+
+      const exitDuetBtn = document.getElementById('exitDuetBtn');
+      if (exitDuetBtn) exitDuetBtn.addEventListener('click', exitDuetMode);
+
+      const copyDuetLinkBtn = document.getElementById('copyDuetLinkBtn');
+      if (copyDuetLinkBtn) {
+        copyDuetLinkBtn.addEventListener('click', () => {
+          const input = document.getElementById('duetShareUrlInput');
+          if (!input || !input.value) return;
+          input.select();
+          input.setSelectionRange(0, 99999);
+          try {
+            document.execCommand('copy');
+            showToast('Bestie Duet link copied! Send it to your friend!');
+          } catch (e) {
+            showToast('Unable to copy link', 'error');
+          }
+        });
+      }
+
+      const copyDuetCodeBtn = document.getElementById('copyDuetCodeBtn');
+      if (copyDuetCodeBtn) {
+        copyDuetCodeBtn.addEventListener('click', () => {
+          if (!state.duet.latestShareCode) return;
+          const temp = document.createElement('textarea');
+          temp.value = state.duet.latestShareCode;
+          document.body.appendChild(temp);
+          temp.select();
+          try {
+            document.execCommand('copy');
+            showToast('Duet Code copied!');
+          } catch (e) {
+            showToast('Unable to copy code', 'error');
+          }
+          temp.remove();
+        });
+      }
+
+      const previewGuestDuetBtn = document.getElementById('previewGuestDuetBtn');
+      if (previewGuestDuetBtn) {
+        previewGuestDuetBtn.addEventListener('click', () => {
+          if (!state.duet.latestShareUrl) return;
+          const ok = loadDuetPayload(state.duet.latestShareUrl, 'Bestie 2');
+          if (ok && duetModal) {
+            duetModal.classList.add('hidden');
+            showToast('Previewing Bestie view — pose alongside your photos!');
+          }
+        });
+      }
+
+      const loadDuetCodeBtn = document.getElementById('loadDuetCodeBtn');
+      if (loadDuetCodeBtn) {
+        loadDuetCodeBtn.addEventListener('click', () => {
+          const joinInput = document.getElementById('duetJoinInput');
+          const guestNameInput = document.getElementById('duetGuestNameInput');
+          const guestName = (guestNameInput && guestNameInput.value.trim()) || 'Bestie 2';
+          const ok = loadDuetPayload(joinInput ? joinInput.value : '', guestName);
+          if (ok && duetModal) {
+            duetModal.classList.add('hidden');
+            showToast(`Joined ${state.duet.hostName}'s duet! Snap your remaining slots!`);
+          }
+        });
+      }
+
+      const toggleDuetOverlayModeBtn = document.getElementById('toggleDuetOverlayModeBtn');
+      if (toggleDuetOverlayModeBtn) {
+        toggleDuetOverlayModeBtn.addEventListener('click', () => {
+          state.duet.overlayMode = state.duet.overlayMode === 'pip' ? 'ghost' : 'pip';
+          updateDuetUI();
+        });
+      }
+
+      // Camera Shutter, Auto-Snap, Upload, Flash & Flip Controls
+      const snapBtn = document.getElementById('snapBtn');
+      if (snapBtn) {
+        snapBtn.addEventListener('click', async () => {
+          if (state.isCountingDown || state.isAutoSnapping) return;
+          const ok = await runCountdownSnap(3);
+          if (ok && window.innerWidth < 1024) {
+            switchMobileView('preview');
+          }
+        });
+      }
+
+      const autoSnapSeriesBtn = document.getElementById('autoSnapSeriesBtn');
+      if (autoSnapSeriesBtn) {
+        autoSnapSeriesBtn.addEventListener('click', runAutoSnapSeries);
+      }
+
+      const fileInput = document.getElementById('fileInput');
+      if (fileInput) {
+        fileInput.addEventListener('change', handleFileUpload);
+      }
+
+      const flashToggleBtn = document.getElementById('flashToggleBtn');
+      if (flashToggleBtn) {
+        flashToggleBtn.addEventListener('click', cycleFlashMode);
+      }
+
+      const toggleCameraBtn = document.getElementById('toggleCameraBtn');
+      if (toggleCameraBtn) {
+        toggleCameraBtn.addEventListener('click', () => {
+          state.isMirrored = !state.isMirrored;
+          webcamEl.classList.toggle('-scale-x-100', state.isMirrored);
+          cameraCanvas.classList.toggle('-scale-x-100', state.isMirrored);
+          showToast(state.isMirrored ? 'Camera mirrored' : 'Camera unmirrored');
+        });
+      }
+
+      const enableCamBtn = document.getElementById('enableCamBtn');
+      if (enableCamBtn) {
+        enableCamBtn.addEventListener('click', initCamera);
+      }
+
+      // Export, QR Modal & Mobile View Toggle Buttons
+      const downloadStripBtn = document.getElementById('downloadStripBtn');
+      if (downloadStripBtn) {
+        downloadStripBtn.addEventListener('click', downloadPhotoStrip);
+      }
+
+      const qrModal = document.getElementById('qrModal');
+      const qrModalBtn = document.getElementById('qrModalBtn');
+      const closeQrModalBtn = document.getElementById('closeQrModalBtn');
+      if (qrModalBtn) qrModalBtn.addEventListener('click', openQrModal);
+      if (closeQrModalBtn && qrModal) {
+        closeQrModalBtn.addEventListener('click', () => qrModal.classList.add('hidden'));
+      }
+      if (qrModal) {
+        qrModal.addEventListener('click', e => {
+          if (e.target === qrModal) qrModal.classList.add('hidden');
+        });
+      }
+
+      const copyLinkBtn = document.getElementById('copyLinkBtn');
+      if (copyLinkBtn) {
+        copyLinkBtn.addEventListener('click', () => {
+          const shareUrlInput = document.getElementById('shareUrlInput');
+          if (!shareUrlInput) return;
+          shareUrlInput.select();
+          shareUrlInput.setSelectionRange(0, 99999);
+          try {
+            document.execCommand('copy');
+            showToast('Web app link copied!');
+          } catch (err) {
+            showToast('Unable to copy link', 'error');
+          }
+        });
+      }
+
+      const mobileShowCamBtn = document.getElementById('mobileShowCamBtn');
+      const mobileShowPreviewBtn = document.getElementById('mobileShowPreviewBtn');
+      if (mobileShowCamBtn) {
+        mobileShowCamBtn.addEventListener('click', () => switchMobileView('camera'));
+      }
+      if (mobileShowPreviewBtn) {
+        mobileShowPreviewBtn.addEventListener('click', () => switchMobileView('preview'));
+      }
+
+      // Initialize Default State & Camera
+      setTheme('bruno');
+      setGrid('4-cut-strip');
+      setFilter('normal');
+      setFlashMode('on');
+      updateSlotIndicator();
+      initCamera();
+
+      // Auto-load Bestie Duet if opened via #duet=... link
+      if (window.location.hash && window.location.hash.startsWith('#duet=')) {
+        const loaded = loadDuetPayload(window.location.hash, 'Bestie 2');
+        if (loaded) {
+          showToast(`👯 Duet with ${state.duet.hostName} loaded! Snap your slots!`);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
